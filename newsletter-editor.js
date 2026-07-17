@@ -1,0 +1,850 @@
+const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_AUTH_DOMAIN",
+    databaseURL: "YOUR_DATABASE_URL",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_STORAGE_BUCKET",
+    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+    appId: "YOUR_APP_ID"
+};
+
+let dbRef;
+let manualHtmlEdit = false;
+let newsletterState = {
+    header: {
+        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510',
+        logoLink: 'http://www.tjmg.jus.br/portal-tjmg/',
+        headerText: 'Informativo Interno - nº 947',
+        period: '29/6 a 3/7/2026',
+        noticeText: 'Para acessar os links do Boletim, faça login na Rede TJMG.',
+        noticeLinkUrl: 'https://rede.tjmg.jus.br/rede-tjmg/',
+        noticeLinkText: 'login',
+        bannerUrl: 'https://www.tjmg.jus.br/data/files/46/27/E0/50/BF09591024CB88599F28CCA8/topo_novo_formato_boletim_semanal.png'
+    },
+    footer: {
+        text: 'O Boletim Semanal é uma publicação editada pela Coordenação de Apoio Técnico e de Conteúdo para as Mídias Digitais (Comid) da Diretoria Executiva de Comunicação (Dircom). É encaminhado a todos os e-mails com extensão @tjmg.jus.br.',
+        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510'
+    },
+    sections: []
+};
+
+const elements = {
+    headerLogoUrl: document.getElementById('headerLogoUrl'),
+    headerLogoLink: document.getElementById('headerLogoLink'),
+    headerText: document.getElementById('headerText'),
+    headerPeriod: document.getElementById('headerPeriod'),
+    headerNoticeText: document.getElementById('headerNoticeText'),
+    headerNoticeLinkUrl: document.getElementById('headerNoticeLinkUrl'),
+    headerBannerUrl: document.getElementById('headerBannerUrl'),
+    footerText: document.getElementById('footerText'),
+    footerLogoUrl: document.getElementById('footerLogoUrl'),
+    sectionsContainer: document.getElementById('sectionsContainer'),
+    addSectionBtn: document.getElementById('addSectionBtn'),
+    saveNewsletterBtn: document.getElementById('saveNewsletterBtn'),
+    generateHtmlBtn: document.getElementById('generateHtmlBtn'),
+    clearNewsletterBtn: document.getElementById('clearNewsletterBtn'),
+    refreshPreviewBtn: document.getElementById('refreshPreviewBtn'),
+    previewArea: document.getElementById('previewArea'),
+    generatedHtml: document.getElementById('generatedHtml'),
+    newsletterList: document.getElementById('newsletterList')
+};
+
+function initFirebase() {
+    try {
+        firebase.initializeApp(firebaseConfig);
+        dbRef = firebase.database().ref('/newsletters');
+        loadSavedNewsletters();
+    } catch (error) {
+        console.error('Erro ao inicializar Firebase:', error);
+    }
+}
+
+function normalizeSectionData(section = {}) {
+    const baseSection = {
+        title: section.title || '',
+        badge: section.badge || '',
+        items: []
+    };
+
+    if (Array.isArray(section.items) && section.items.length) {
+        baseSection.items = section.items.map((item) => ({
+            title: item.title || '',
+            content: item.content || '<p>Digite o conteúdo da sessão aqui...</p>',
+            imageUrl: item.imageUrl || '',
+            linkUrl: item.linkUrl || '',
+            linkText: item.linkText || ''
+        }));
+    } else {
+        baseSection.items = [{
+            title: '',
+            content: section.content || '<p>Digite o conteúdo da sessão aqui...</p>',
+            imageUrl: section.imageUrl || '',
+            linkUrl: section.linkUrl || '',
+            linkText: section.linkText || ''
+        }];
+    }
+
+    return baseSection;
+}
+
+function createSection(index, sectionData = {}) {
+    const sectionCard = document.createElement('div');
+    sectionCard.className = 'section-card accordion-item';
+
+    const sectionToggle = document.createElement('button');
+    sectionToggle.type = 'button';
+    sectionToggle.className = 'accordion-toggle';
+    sectionToggle.setAttribute('aria-expanded', 'false');
+
+    const sectionLabel = document.createElement('span');
+    sectionLabel.textContent = sectionData.title || `Seção ${index + 1}`;
+    sectionLabel.className = 'accordion-title-text';
+
+    const sectionIcon = document.createElement('span');
+    sectionIcon.className = 'accordion-icon';
+    sectionIcon.textContent = '▾';
+
+    sectionToggle.appendChild(sectionLabel);
+    sectionToggle.appendChild(sectionIcon);
+    sectionCard.appendChild(sectionToggle);
+
+    const sectionContent = document.createElement('div');
+    sectionContent.className = 'accordion-content';
+
+    const sectionHeaderRow = document.createElement('div');
+    sectionHeaderRow.className = 'section-header-row';
+
+    const sectionTitle = document.createElement('input');
+    sectionTitle.className = 'section-field section-title-input';
+    sectionTitle.type = 'text';
+    sectionTitle.placeholder = `Título da seção ${index + 1}`;
+    sectionTitle.value = sectionData.title || '';
+    sectionHeaderRow.appendChild(sectionTitle);
+
+    const removeButton = document.createElement('button');
+    removeButton.textContent = 'Remover';
+    removeButton.type = 'button';
+    removeButton.className = 'remove-section-button';
+    removeButton.addEventListener('click', () => {
+        newsletterState.sections.splice(index, 1);
+        renderSections();
+        buildPreview();
+    });
+    sectionHeaderRow.appendChild(removeButton);
+    sectionContent.appendChild(sectionHeaderRow);
+
+    const sectionFields = document.createElement('div');
+    sectionFields.className = 'field-row section-fields';
+
+    const sectionBadge = document.createElement('input');
+    sectionBadge.type = 'text';
+    sectionBadge.placeholder = 'Categoria (ex: ADMINISTRATIVO)';
+    sectionBadge.value = sectionData.badge || '';
+    sectionBadge.className = 'section-field';
+    sectionFields.appendChild(sectionBadge);
+
+    sectionContent.appendChild(sectionFields);
+
+    const itemsContainer = document.createElement('div');
+    itemsContainer.className = 'section-items-container';
+    sectionContent.appendChild(itemsContainer);
+
+    const addItemButton = document.createElement('button');
+    addItemButton.type = 'button';
+    addItemButton.textContent = 'Adicionar assunto';
+    addItemButton.className = 'secondary add-item-button';
+    addItemButton.addEventListener('click', () => {
+        const section = newsletterState.sections[index] || { items: [] };
+        section.items = section.items || [];
+        section.items.push({
+            title: '',
+            content: '<p>Digite o conteúdo do assunto aqui...</p>',
+            imageUrl: '',
+            linkUrl: '',
+            linkText: ''
+        });
+        newsletterState.sections[index] = section;
+        renderSections();
+        buildPreview();
+    });
+    sectionContent.appendChild(addItemButton);
+
+    function createItemRow(itemIndex, itemData) {
+        const itemCard = document.createElement('div');
+        itemCard.className = 'section-item-card';
+
+        const itemHeader = document.createElement('div');
+        itemHeader.className = 'section-item-header';
+
+        const itemTitle = document.createElement('input');
+        itemTitle.type = 'text';
+        itemTitle.placeholder = 'Título do assunto';
+        itemTitle.value = itemData.title || '';
+        itemTitle.className = 'section-field section-item-title';
+        itemHeader.appendChild(itemTitle);
+
+        const removeItemButton = document.createElement('button');
+        removeItemButton.type = 'button';
+        removeItemButton.textContent = 'Remover assunto';
+        removeItemButton.className = 'remove-item-button';
+        removeItemButton.addEventListener('click', () => {
+            const section = newsletterState.sections[index] || { items: [] };
+            section.items = section.items || [];
+            section.items.splice(itemIndex, 1);
+            if (!section.items.length) {
+                section.items.push({
+                    title: '',
+                    content: '<p>Digite o conteúdo do assunto aqui...</p>',
+                    imageUrl: '',
+                    linkUrl: '',
+                    linkText: ''
+                });
+            }
+            newsletterState.sections[index] = section;
+            renderSections();
+            buildPreview();
+        });
+        itemHeader.appendChild(removeItemButton);
+
+        itemCard.appendChild(itemHeader);
+
+        const itemFields = document.createElement('div');
+        itemFields.className = 'field-row item-fields';
+
+        const itemImageUrl = document.createElement('input');
+        itemImageUrl.type = 'text';
+        itemImageUrl.placeholder = 'URL da imagem (opcional)';
+        itemImageUrl.value = itemData.imageUrl || '';
+        itemImageUrl.className = 'section-field';
+        itemFields.appendChild(itemImageUrl);
+
+        const itemLinkUrl = document.createElement('input');
+        itemLinkUrl.type = 'text';
+        itemLinkUrl.placeholder = 'URL do link (opcional)';
+        itemLinkUrl.value = itemData.linkUrl || '';
+        itemLinkUrl.className = 'section-field';
+        itemFields.appendChild(itemLinkUrl);
+
+        const itemLinkText = document.createElement('input');
+        itemLinkText.type = 'text';
+        itemLinkText.placeholder = 'Texto do link (opcional)';
+        itemLinkText.value = itemData.linkText || '';
+        itemLinkText.className = 'section-field';
+        itemFields.appendChild(itemLinkText);
+
+        itemCard.appendChild(itemFields);
+
+        const itemBody = document.createElement('div');
+        itemBody.className = 'section-body section-item-body';
+        itemBody.contentEditable = 'true';
+        itemBody.dataset.sectionIndex = index;
+        itemBody.dataset.itemIndex = itemIndex;
+        itemBody.innerHTML = itemData.content || '<p>Digite o conteúdo do assunto aqui...</p>';
+        itemCard.appendChild(itemBody);
+
+        function updateItem() {
+            const section = newsletterState.sections[index] || { items: [] };
+            section.items = section.items || [];
+            section.items[itemIndex] = {
+                title: itemTitle.value,
+                content: itemBody.innerHTML,
+                imageUrl: itemImageUrl.value,
+                linkUrl: itemLinkUrl.value,
+                linkText: itemLinkText.value
+            };
+            section.title = sectionTitle.value;
+            section.badge = sectionBadge.value;
+            newsletterState.sections[index] = section;
+            sectionLabel.textContent = sectionTitle.value.trim() || `Seção ${index + 1}`;
+            buildPreview();
+        }
+
+        itemTitle.addEventListener('input', updateItem);
+        itemImageUrl.addEventListener('input', updateItem);
+        itemLinkUrl.addEventListener('input', updateItem);
+        itemLinkText.addEventListener('input', updateItem);
+        itemBody.addEventListener('input', updateItem);
+
+        return itemCard;
+    }
+
+    function updateSection() {
+        const currentSection = newsletterState.sections[index] || { items: [] };
+        currentSection.title = sectionTitle.value;
+        currentSection.badge = sectionBadge.value;
+        currentSection.items = sectionData.items || [{
+            title: '',
+            content: '<p>Digite o conteúdo do assunto aqui...</p>',
+            imageUrl: '',
+            linkUrl: '',
+            linkText: ''
+        }];
+        newsletterState.sections[index] = currentSection;
+        sectionLabel.textContent = sectionTitle.value.trim() || `Seção ${index + 1}`;
+        buildPreview();
+    }
+
+    sectionData.items = sectionData.items || [{
+        title: '',
+        content: '<p>Digite o conteúdo do assunto aqui...</p>',
+        imageUrl: '',
+        linkUrl: '',
+        linkText: ''
+    }];
+
+    sectionData.items.forEach((itemData, itemIndex) => {
+        itemsContainer.appendChild(createItemRow(itemIndex, itemData));
+    });
+
+    sectionTitle.addEventListener('input', updateSection);
+    sectionBadge.addEventListener('input', updateSection);
+
+    updateSection();
+    sectionCard.appendChild(sectionContent);
+    return sectionCard;
+}
+
+function applyFormat(sectionBody, command) {
+    sectionBody.focus();
+    switch (command) {
+        case 'B':
+            document.execCommand('bold');
+            break;
+        case 'I':
+            document.execCommand('italic');
+            break;
+        case 'H3':
+            document.execCommand('formatBlock', false, 'h3');
+            break;
+        case 'LI':
+            document.execCommand('insertUnorderedList');
+            break;
+    }
+}
+
+function renderSections() {
+    elements.sectionsContainer.innerHTML = '';
+    newsletterState.sections = newsletterState.sections || [];
+    newsletterState.sections = newsletterState.sections.map(normalizeSectionData);
+
+    if (newsletterState.sections.length === 0) {
+        elements.sectionsContainer.innerHTML = '<p>Adicione uma seção para começar a criar.</p>';
+        return;
+    }
+
+    newsletterState.sections.forEach((section, index) => {
+        const sectionCard = createSection(index, section);
+        elements.sectionsContainer.appendChild(sectionCard);
+    });
+}
+
+function addSection() {
+    newsletterState.sections.push({
+        title: '',
+        badge: '',
+        items: [{
+            title: '',
+            content: '<p>Digite o conteúdo da sessão aqui...</p>',
+            imageUrl: '',
+            linkUrl: '',
+            linkText: ''
+        }]
+    });
+    renderSections();
+    buildPreview();
+}
+
+function buildPreview() {
+    const emailHtml = buildEmailHtml();
+    elements.generatedHtml.value = emailHtml;
+    previewFromHtml(emailHtml);
+}
+
+function buildHeaderPreview() {
+    return buildEmailHeader();
+}
+
+function buildFooterPreview() {
+        const footer = newsletterState.footer || {};
+        return `
+        <footer class="newsletter-footer" style="margin-top:18px;">
+            <div style="background:#ffffff; padding:18px; border-radius:12px; text-align:center; color:#333333; font-family: Arial, Helvetica, sans-serif;">
+                <div style="max-width:700px; margin:0 auto; font-size:14px; line-height:20px;">${escapeHtml(footer.text || '')}</div>
+            </div>
+            <div style="text-align:center; margin-top:12px;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:inline-block;" /></div>
+        </footer>`;
+}
+
+function buildEmailFooter() {
+        const footer = newsletterState.footer || {};
+        return `<tr><td style="padding:18px 24px 8px;">
+                            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#ffffff; border-radius:8px;">
+                                <tr><td style="padding:12px 16px; font-size:14px; color:#333333; line-height:20px; text-align:center; font-family: Arial, Helvetica, sans-serif;">${escapeHtml(footer.text || '')}</td></tr>
+                            </table>
+                        </td></tr>
+                        <tr><td style="padding:8px 0 24px; text-align:center;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:inline-block;" /></td></tr>`;
+}
+
+function getAccentColor(section) {
+    const badge = (section.badge || '').toLowerCase();
+    if (badge.includes('processo')) return '#64c162';
+    if (badge.includes('informativo')) return '#eb6219';
+    if (badge.includes('administrativo')) return '#b870c8';
+    if (badge.includes('campanha')) return '#d98341';
+    return '#d98341';
+}
+
+function buildSectionMarkup(section) {
+    const accentColor = getAccentColor(section);
+    const badge = section.badge ? `<div style="display:inline-block; margin-bottom:12px; padding:6px 10px; border-radius:999px; background:${accentColor}22; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;">${escapeHtml(section.badge)}</div>` : '';
+    const title = escapeHtml(section.title || 'Seção sem título');
+    const sectionTitleBlock = `<div style="font-size:22px; color:#333333; font-weight:700; margin-bottom:10px;">${title}</div>`;
+
+    const itemsHtml = (section.items || []).map((item) => {
+        const itemTitle = item.title ? `<div style="font-size:20px; color:${accentColor}; font-weight:700; margin-bottom:6px;">${escapeHtml(item.title)}</div>` : '';
+        const itemContent = item.content || '<p>Adicione conteúdo para este assunto.</p>';
+        const itemImage = item.imageUrl ? `<div style="margin:16px 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
+        const itemLink = item.linkUrl && item.linkText ? `<p style="margin:14px 0 0;"><a href="${escapeHtml(item.linkUrl)}" target="_blank" style="display:inline-block; background:${accentColor}; color:#ffffff; text-decoration:none; padding:10px 16px; border-radius:10px; font-weight:700;">${escapeHtml(item.linkText)}</a></p>` : '';
+
+        return `<tr>
+            <td style="padding:0;">
+                <div style="padding:18px 0; font-family:Arial,Helvetica,sans-serif;">
+                    ${itemTitle}
+                    <div style="font-size:16px; line-height:24px; color:#666666;">${itemContent}</div>
+                    ${itemImage}
+                    ${itemLink}
+                </div>
+            </td>
+        </tr>`;
+    }).join('');
+
+    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #e5e7eb; overflow:hidden;">
+        <tr>
+            <td style="padding:0; border-left:4px solid ${accentColor};">
+                <div style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
+                    ${badge}
+                    ${sectionTitleBlock}
+                    <div style="height:1px; background:#e5e7eb; margin:10px 0 16px;"></div>
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                        ${itemsHtml}
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </table>`;
+}
+
+function getBodyContentFromHtml(html) {
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    if (bodyMatch && bodyMatch[1]) {
+        return bodyMatch[1];
+    }
+    const htmlMatch = html.match(/<html[^>]*>([\s\S]*?)<\/html>/i);
+    return htmlMatch && htmlMatch[1] ? htmlMatch[1] : html;
+}
+
+function previewFromHtml(html) {
+    const content = getBodyContentFromHtml(html);
+    elements.previewArea.innerHTML = content;
+}
+
+function setPanelVisibility(panelKey, visible) {
+    const panelButton = document.querySelector(`.panel-toggle[data-panel="${panelKey}"]`);
+    const panelElement = document.querySelector(`.panel[data-panel="${panelKey}"]`);
+    if (!panelElement || !panelButton) return;
+
+    const isOpen = Boolean(visible);
+    panelElement.classList.toggle('collapsed', !isOpen);
+    panelButton.classList.toggle('active', isOpen);
+    panelButton.setAttribute('aria-pressed', String(isOpen));
+    panelElement.setAttribute('aria-hidden', String(!isOpen));
+}
+
+function togglePanel(panelKey) {
+    const panelElement = document.querySelector(`.panel[data-panel="${panelKey}"]`);
+    if (!panelElement) return;
+    const currentlyCollapsed = panelElement.classList.contains('collapsed');
+    setPanelVisibility(panelKey, currentlyCollapsed);
+    // update the rail indicator when a panel is opened
+    if (currentlyCollapsed) {
+        updateRailCurrent(panelKey);
+    }
+}
+
+function updateRailCurrent(panelKey) {
+    const btn = document.querySelector(`.panel-toggle[data-panel="${panelKey}"]`);
+    const rail = document.getElementById('railCurrent');
+    if (!btn || !rail) return;
+    const icon = btn.dataset.icon || '';
+    rail.textContent = icon;
+    // update active state in menu
+    document.querySelectorAll('.panel-rail-menu .panel-toggle').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function buildEmailHtml() {
+    const headerHtml = buildEmailHeader();
+    const sectionsHtml = newsletterState.sections.map((section) => {
+        if (!section) return '';
+        return buildSectionMarkup(section);
+    }).join('');
+
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Newsletter</title>
+</head>
+<body style="margin:0; padding:0; background:#f4f2f1; font-family: Arial, Helvetica, sans-serif; color:#333333;">
+  <table align="center" bgcolor="#f4f2f1" border="0" cellspacing="0" cellpadding="0" width="700" style="margin:0 auto;">
+    <tbody>
+      <tr>
+        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+      </tr>
+      <tr>
+        <td style="padding:0;" colspan="6">${headerHtml}</td>
+      </tr>
+      <tr>
+        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+      </tr>
+      <tr>
+        <td style="padding:0 24px 24px;" colspan="6">${sectionsHtml}</td>
+      </tr>
+      <tr>
+        <td style="padding:0 24px;" colspan="6">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0">
+            <tr><td style="border-top:1px solid #e5e7eb; line-height:0; font-size:0;">&nbsp;</td></tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:0 24px 24px;" colspan="6">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#ffffff; border-radius:18px;">
+            ${buildEmailFooter()}
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>`;
+}
+
+function buildEmailHeader() {
+    const header = newsletterState.header;
+    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#f4f2f1;">
+        <tbody>
+          <tr>
+            <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+          </tr>
+          <tr>
+            <td colspan="3" height="90" style="padding: 10px; line-height: 22px;">
+                <a href="${escapeHtml(header.logoLink)}" target="_blank">
+                    <img alt="Logotipo do TJMG" src="${escapeHtml(header.logoUrl)}" width="75" height="25" style="display:block;" />
+                </a>
+            </td>
+            <td align="right" colspan="3" height="90" style="padding: 10px; line-height: 22px;">
+                <span style="color:#333333; font-size:12px; text-transform:uppercase; font-family:Arial,Helvetica,sans-serif; font-weight:700;">
+                    ${escapeHtml(header.headerText)} - ${escapeHtml(header.period)}
+                </span><br>
+                <span style="font-size:11px; color:#898989; font-family:Arial,Helvetica,sans-serif;">
+                    ${escapeHtml(header.noticeText)} <a href="${escapeHtml(header.noticeLinkUrl)}" style="font-size:11px; color:#898989; text-decoration:underline; font-family:Arial,Helvetica,sans-serif;" target="_blank"><em>${escapeHtml(header.noticeLinkText)}</em></a>.
+                </span>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#f4f2f1" colspan="6" height="15">&nbsp;</td>
+          </tr>
+          ${header.bannerUrl ? `
+          <tr>
+            <td align="center" bgcolor="#f4f2f1" colspan="6" style="padding:0;">
+              <img src="${escapeHtml(header.bannerUrl)}" alt="Boletim Semanal" width="700" style="display:block; max-width:700px;" />
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+          </tr>
+          ` : ''}
+          <tr>
+            <td bgcolor="#ffffff" colspan="6" height="30">&nbsp;</td>
+          </tr>
+        </tbody>
+      </table>`;
+}
+
+function escapeHtml(value) {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function saveNewsletter() {
+    const headerTitle = newsletterState.header.headerText.trim() || 'newsletter';
+    const newsletterData = {
+        title: headerTitle,
+        header: {
+            logoUrl: elements.headerLogoUrl.value.trim(),
+            logoLink: elements.headerLogoLink.value.trim(),
+            headerText: elements.headerText.value.trim(),
+            period: elements.headerPeriod.value.trim(),
+            noticeText: elements.headerNoticeText.value.trim(),
+            noticeLinkUrl: elements.headerNoticeLinkUrl.value.trim(),
+            noticeLinkText: newsletterState.header.noticeLinkText || 'login',
+            bannerUrl: elements.headerBannerUrl ? elements.headerBannerUrl.value.trim() : (newsletterState.header && newsletterState.header.bannerUrl) || ''
+        },
+        footer: {
+            text: elements.footerText ? elements.footerText.value.trim() : (newsletterState.footer && newsletterState.footer.text) || '',
+            logoUrl: elements.footerLogoUrl ? elements.footerLogoUrl.value.trim() : (newsletterState.footer && newsletterState.footer.logoUrl) || ''
+        },
+        sections: newsletterState.sections.map((section) => ({
+            title: section.title,
+            badge: section.badge,
+            items: (section.items || []).map((item) => ({
+                title: item.title,
+                content: item.content,
+                imageUrl: item.imageUrl,
+                linkUrl: item.linkUrl,
+                linkText: item.linkText
+            }))
+        })),
+        updatedAt: new Date().toISOString()
+    };
+
+    const rawKey = newsletterData.title || 'newsletter';
+    const newsletterKey = rawKey.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    dbRef.child(newsletterKey).set(newsletterData)
+        .then(() => {
+            alert('Newsletter salva com sucesso.');
+            loadSavedNewsletters();
+        })
+        .catch((error) => {
+            console.error('Erro ao salvar no Firebase:', error);
+            alert('Falha ao salvar. Verifique o console e as credenciais do Firebase.');
+        });
+}
+
+function loadSavedNewsletters() {
+    if (!dbRef) {
+        return;
+    }
+
+    dbRef.once('value')
+        .then((snapshot) => {
+            const data = snapshot.val() || {};
+            renderSavedNewsletters(data);
+        })
+        .catch((error) => {
+            console.error('Erro ao carregar newsletters:', error);
+        });
+}
+
+function renderSavedNewsletters(data) {
+    elements.newsletterList.innerHTML = '';
+    const keys = Object.keys(data || {});
+    if (!keys.length) {
+        elements.newsletterList.innerHTML = '<li>Nenhuma newsletter salva encontrada.</li>';
+        return;
+    }
+
+    keys.sort();
+    keys.forEach((key) => {
+        const newsletter = data[key];
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        const titleText = newsletter.title || (newsletter.header && newsletter.header.headerText) || 'Newsletter sem título';
+        button.textContent = `${titleText} (${newsletter.updatedAt ? newsletter.updatedAt.slice(0, 10) : 'sem data'})`;
+        button.addEventListener('click', () => loadNewsletter(newsletter));
+        item.appendChild(button);
+        elements.newsletterList.appendChild(item);
+    });
+}
+
+function loadNewsletter(newsletter) {
+    newsletterState.header = newsletter.header || newsletterState.header;
+    elements.headerLogoUrl.value = newsletterState.header.logoUrl || '';
+    elements.headerLogoLink.value = newsletterState.header.logoLink || '';
+    elements.headerText.value = newsletterState.header.headerText || '';
+    elements.headerPeriod.value = newsletterState.header.period || '';
+    elements.headerNoticeText.value = newsletterState.header.noticeText || '';
+    elements.headerNoticeLinkUrl.value = newsletterState.header.noticeLinkUrl || '';
+    if (elements.headerBannerUrl) elements.headerBannerUrl.value = newsletterState.header.bannerUrl || '';
+    // load footer if present
+    newsletterState.footer = newsletter.footer || newsletterState.footer;
+    if (elements.footerText) elements.footerText.value = (newsletterState.footer && newsletterState.footer.text) || '';
+    if (elements.footerLogoUrl) elements.footerLogoUrl.value = (newsletterState.footer && newsletterState.footer.logoUrl) || '';
+    newsletterState.sections = Array.isArray(newsletter.sections) ? newsletter.sections.map(normalizeSectionData) : [];
+    renderSections();
+    buildPreview();
+}
+
+function clearNewsletter() {
+    elements.headerLogoUrl.value = '';
+    elements.headerLogoLink.value = '';
+    elements.headerText.value = '';
+    elements.headerPeriod.value = '';
+    elements.headerNoticeText.value = '';
+    elements.headerNoticeLinkUrl.value = '';
+    newsletterState = {
+        header: {
+            logoUrl: '',
+            logoLink: '',
+            headerText: '',
+            period: '',
+            noticeText: '',
+            noticeLinkUrl: '',
+            noticeLinkText: 'login',
+            bannerUrl: ''
+        },
+        footer: {
+            text: '',
+            logoUrl: ''
+        },
+        sections: []
+    };
+    renderSections();
+    buildPreview();
+}
+
+function initEventListeners() {
+    elements.addSectionBtn.addEventListener('click', addSection);
+    elements.saveNewsletterBtn.addEventListener('click', saveNewsletter);
+    elements.generateHtmlBtn.addEventListener('click', () => {
+        manualHtmlEdit = false;
+        buildPreview();
+        elements.generatedHtml.select();
+    });
+    const copyButton = document.getElementById('copyHtmlBtn');
+    if (copyButton) {
+        copyButton.addEventListener('click', () => {
+            buildPreview();
+            navigator.clipboard.writeText(elements.generatedHtml.value)
+                .then(() => alert('HTML copiado para a área de transferência.'))
+                .catch((error) => console.error('Erro ao copiar HTML:', error));
+        });
+    }
+    document.querySelectorAll('.panel-toggle').forEach((button) => {
+        const panelKey = button.dataset.panel;
+        const panelElement = document.querySelector(`.panel[data-panel="${panelKey}"]`);
+        if (!panelElement) return;
+
+        button.setAttribute('aria-pressed', String(!panelElement.classList.contains('collapsed')));
+        button.addEventListener('click', () => {
+            togglePanel(panelKey);
+            // collapse the rail menu after selection for cleaner UX
+            const nav = document.querySelector('.panel-nav');
+            if (nav && nav.classList.contains('expanded')) {
+                setTimeout(() => nav.classList.remove('expanded'), 120);
+            }
+            // ensure the rail current updates to this icon
+            updateRailCurrent(panelKey);
+        });
+    });
+
+    // initialize the rail current indicator to the first open panel
+    const firstOpen = document.querySelector('.panel-toggle[aria-pressed="true"]');
+    if (firstOpen) updateRailCurrent(firstOpen.dataset.panel);
+
+    // rail current toggles the rail menu
+    const rail = document.getElementById('railCurrent');
+    if (rail) {
+        rail.style.cursor = 'pointer';
+        rail.addEventListener('click', () => {
+            const nav = document.querySelector('.panel-nav');
+            if (!nav) return;
+            nav.classList.toggle('expanded');
+        });
+    }
+
+    elements.generatedHtml.addEventListener('input', () => {
+        manualHtmlEdit = true;
+        previewFromHtml(elements.generatedHtml.value);
+    });
+
+    // footer inputs
+    if (elements.footerText) {
+        elements.footerText.addEventListener('input', () => {
+            newsletterState.footer = newsletterState.footer || {};
+            newsletterState.footer.text = elements.footerText.value;
+            if (!manualHtmlEdit) buildPreview();
+        });
+    }
+    if (elements.footerLogoUrl) {
+        elements.footerLogoUrl.addEventListener('input', () => {
+            newsletterState.footer = newsletterState.footer || {};
+            newsletterState.footer.logoUrl = elements.footerLogoUrl.value;
+            if (!manualHtmlEdit) buildPreview();
+        });
+    }
+
+    document.querySelectorAll('.panel-collapse-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+            togglePanel(button.dataset.panel);
+        });
+    });
+
+    elements.headerLogoUrl.addEventListener('input', () => {
+        newsletterState.header.logoUrl = elements.headerLogoUrl.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    elements.headerLogoLink.addEventListener('input', () => {
+        newsletterState.header.logoLink = elements.headerLogoLink.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    elements.headerText.addEventListener('input', () => {
+        newsletterState.header.headerText = elements.headerText.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    elements.headerPeriod.addEventListener('input', () => {
+        newsletterState.header.period = elements.headerPeriod.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    elements.headerNoticeText.addEventListener('input', () => {
+        newsletterState.header.noticeText = elements.headerNoticeText.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    elements.headerNoticeLinkUrl.addEventListener('input', () => {
+        newsletterState.header.noticeLinkUrl = elements.headerNoticeLinkUrl.value;
+        if (!manualHtmlEdit) buildPreview();
+    });
+    if (elements.headerBannerUrl) {
+        elements.headerBannerUrl.addEventListener('input', () => {
+            newsletterState.header.bannerUrl = elements.headerBannerUrl.value;
+            if (!manualHtmlEdit) buildPreview();
+        });
+    }
+    elements.clearNewsletterBtn.addEventListener('click', clearNewsletter);
+    elements.refreshPreviewBtn.addEventListener('click', () => {
+        if (!manualHtmlEdit) {
+            buildPreview();
+        } else {
+            previewFromHtml(elements.generatedHtml.value);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const toggle = event.target.closest('.accordion-toggle');
+        if (!toggle) return;
+        const accordionItem = toggle.closest('.accordion-item');
+        if (!accordionItem) return;
+
+        const expanded = accordionItem.classList.toggle('expanded');
+        toggle.setAttribute('aria-expanded', String(expanded));
+    });
+}
+
+function start() {
+    initFirebase();
+    initEventListeners();
+    renderSections();
+    buildPreview();
+}
+
+start();

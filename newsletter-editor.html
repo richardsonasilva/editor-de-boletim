@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Newsletter Editor</title>
+    <link rel="stylesheet" href="newsletter-editor.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header">
+            <div>
+                <h1>Editor de Newsletter</h1>
+                <p>Crie newsletters com seções, salve no Firebase e gere o conteúdo pronto.</p>
+            </div>
+            <div class="firebase-warning">
+                <strong>Atenção:</strong> configure `newsletter-editor.js` com suas credenciais Firebase.
+            </div>
+        </header>
+
+        <main class="app-main">
+            <aside class="panel-nav" aria-hidden="false">
+                <div class="panel-rail">
+                    <div class="panel-rail-current" id="railCurrent" aria-hidden="true">📰</div>
+                    <div class="panel-rail-menu" role="tablist" aria-orientation="vertical">
+                        <button type="button" data-panel="sections" class="panel-toggle" data-icon="📰" data-label="Seções" aria-label="Seções" title="Seções"></button>
+                        <button type="button" data-panel="preview" class="panel-toggle" data-icon="👁️" data-label="Prévia" aria-label="Prévia" title="Prévia"></button>
+                        <button type="button" data-panel="html" class="panel-toggle" data-icon="</>" data-label="HTML" aria-label="HTML" title="HTML"></button>
+                    </div>
+                </div>
+            </aside>
+
+            <div class="panel-columns">
+                <section class="editor-panel panel panel-newsletter" data-panel="sections">
+                    <div class="panel-header">
+                        <h2>Seções</h2>
+                        <div class="panel-header-actions">
+                            <button type="button" class="panel-collapse-btn" data-panel="sections">Minimizar</button>
+                            <button id="addSectionBtn" class="primary">Adicionar seção</button>
+                        </div>
+                    </div>
+
+                    <div class="accordion fixed-data">
+                        <div class="accordion-item">
+                            <button type="button" class="accordion-toggle" aria-expanded="false">
+                                <span>Cabeçalho e Rodapé</span>
+                                <span class="accordion-icon">▾</span>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="field-row">
+                                    <label for="headerLogoUrl">URL do logo</label>
+                                    <input id="headerLogoUrl" type="text" placeholder="https://.../logo.png" />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerLogoLink">Link do logo</label>
+                                    <input id="headerLogoLink" type="text" placeholder="https://www.tjmg.jus.br/portal-tjmg/" />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerText">Texto do cabeçalho</label>
+                                    <input id="headerText" type="text" placeholder="Informativo Interno - nº 947" />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerPeriod">Período</label>
+                                    <input id="headerPeriod" type="text" placeholder="29/6 a 3/7/2026" />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerNoticeText">Aviso</label>
+                                    <input id="headerNoticeText" type="text" placeholder="Para acessar os links do Boletim, faça login na Rede TJMG." />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerNoticeLinkUrl">Link de login</label>
+                                    <input id="headerNoticeLinkUrl" type="text" placeholder="https://rede.tjmg.jus.br/rede-tjmg/" />
+                                </div>
+                                <div class="field-row">
+                                    <label for="headerBannerUrl">URL do banner</label>
+                                    <input id="headerBannerUrl" type="text" placeholder="https://.../banner-boletim.png" />
+                                </div>
+                                <div class="section-divider"></div>
+                                <div class="footer-editor">
+                                    <h3>Rodapé do boletim</h3>
+                                    <div class="field-row">
+                                        <label for="footerText">Texto do rodapé</label>
+                                        <textarea id="footerText" rows="3" placeholder="Texto do rodapé que aparecerá no final do boletim."></textarea>
+                                    </div>
+                                    <div class="field-row">
+                                        <label for="footerLogoUrl">URL do logo do rodapé</label>
+                                        <input id="footerLogoUrl" type="text" placeholder="https://.../logo-rodape.png" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sectionsContainer" class="sections-container"></div>
+
+                    <div class="editor-actions">
+                        <button id="saveNewsletterBtn" class="primary">Salvar newsletter</button>
+                        <button id="generateHtmlBtn">Gerar HTML</button>
+                        <button id="copyHtmlBtn" class="secondary">Copiar HTML</button>
+                        <button id="clearNewsletterBtn" class="secondary">Limpar</button>
+                    </div>
+
+                    <div class="stored-newsletters">
+                        <h3>Newsletters salvas</h3>
+                        <ul id="newsletterList"></ul>
+                    </div>
+                </section>
+
+                <section class="panel panel-preview" data-panel="preview">
+                    <div class="panel-header">
+                        <h2>Prévia</h2>
+                        <div class="panel-header-actions">
+                            <button type="button" id="refreshPreviewBtn" class="secondary">Atualizar</button>
+                            <button type="button" class="panel-collapse-btn" data-panel="preview">Minimizar</button>
+                        </div>
+                    </div>
+                    <div id="previewArea" class="preview-area"></div>
+                </section>
+
+                <section class="panel panel-html" data-panel="html">
+                    <div class="panel-header">
+                        <h2>HTML Gerado (editável)</h2>
+                        <div class="panel-header-actions">
+                            <button type="button" class="panel-collapse-btn" data-panel="html">Minimizar</button>
+                            <button id="refreshHtmlPreviewBtn" class="secondary">Atualizar</button>
+                        </div>
+                    </div>
+                    <div class="output-panel">
+                        <textarea id="generatedHtml" spellcheck="false"></textarea>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="newsletter-editor.js"></script>
+</body>
+</html>
