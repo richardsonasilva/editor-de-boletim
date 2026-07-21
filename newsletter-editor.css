@@ -585,6 +585,19 @@ h3 {
     min-width: 180px;
 }
 
+.item-column-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    user-select: none;
+}
+
+.item-column-toggle input {
+    margin: 0;
+}
+
 .item-fields {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

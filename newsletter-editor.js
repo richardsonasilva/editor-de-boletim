@@ -356,14 +356,16 @@ function normalizeSectionData(section = {}) {
             title: item.title || '',
             content: item.content || '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: item.imageUrl || '',
-            linkUrl: item.linkUrl || ''
+            linkUrl: item.linkUrl || '',
+            isColumn: Boolean(item.isColumn)
         }));
     } else {
         baseSection.items = [{
             title: '',
             content: section.content || '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: section.imageUrl || '',
-            linkUrl: section.linkUrl || ''
+            linkUrl: section.linkUrl || '',
+            isColumn: false
         }];
     }
 
@@ -735,7 +737,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
                 title: '',
                 content: '<p>Digite o conteúdo do assunto aqui...</p>',
                 imageUrl: '',
-                linkUrl: ''
+                linkUrl: '',
+                isColumn: false
             }]
     };
 
@@ -894,7 +897,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             title: '',
             content: '<p>Digite o conteúdo do assunto aqui...</p>',
             imageUrl: '',
-            linkUrl: ''
+            linkUrl: '',
+            isColumn: false
         });
         newsletterState.sections[index] = section;
         renderSections([index]);
@@ -922,6 +926,15 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemLinkUrl.value = itemData.linkUrl || '';
         itemLinkUrl.className = 'section-field section-item-link-url';
         itemHeader.appendChild(itemLinkUrl);
+
+        const itemColumnToggleLabel = document.createElement('label');
+        itemColumnToggleLabel.className = 'item-column-toggle';
+        const itemColumnToggle = document.createElement('input');
+        itemColumnToggle.type = 'checkbox';
+        itemColumnToggle.checked = Boolean(itemData.isColumn);
+        itemColumnToggleLabel.appendChild(itemColumnToggle);
+        itemColumnToggleLabel.appendChild(document.createTextNode(' Exibir em coluna (metade)'));
+        itemHeader.appendChild(itemColumnToggleLabel);
 
         const removeItemButton = document.createElement('button');
         removeItemButton.type = 'button';
@@ -1067,7 +1080,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
                 title: itemTitle.value,
                 content: itemBody.innerHTML,
                 imageUrl: legacyImageUrl,
-                linkUrl: itemLinkUrl.value
+                linkUrl: itemLinkUrl.value,
+                isColumn: itemColumnToggle.checked
             };
             newsletterState.sections[index] = section;
             sectionLabel.textContent = section.badge || `Seção ${index + 1}`;
@@ -1076,6 +1090,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
 
         itemTitle.addEventListener('input', updateItem);
         itemLinkUrl.addEventListener('input', updateItem);
+        itemColumnToggle.addEventListener('change', updateItem);
         itemBody.addEventListener('input', updateItem);
 
         return itemCard;
@@ -1089,7 +1104,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             title: '',
             content: '<p>Digite o conteúdo do assunto aqui...</p>',
             imageUrl: '',
-            linkUrl: ''
+            linkUrl: '',
+            isColumn: false
         }];
         newsletterState.sections[index] = currentSection;
         sectionLabel.textContent = currentSection.badge || `Seção ${index + 1}`;
@@ -1235,7 +1251,8 @@ function addSection() {
             title: '',
             content: '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: '',
-            linkUrl: ''
+            linkUrl: '',
+            isColumn: false
         }]
     });
     renderSections();
@@ -1297,21 +1314,48 @@ function buildSectionMarkup(section) {
         : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${accentColor}; color:${accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
         : '';
 
-    const itemsHtml = (section.items || []).map((item) => {
+    function buildItemInner(item) {
         const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
         const itemContent = prepareEditorContentForOutput(item.content || '<p>Adicione conteúdo para este assunto.</p>');
         const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
-        return `<tr>
+        return `<div style="padding:18px 0; font-family:Arial,Helvetica,sans-serif;">
+            ${itemTitle}
+            <div style="font-size:16px; line-height:26px; color:#333333;">${itemContent}</div>
+            ${itemImage}
+        </div>`;
+    }
+
+    const sectionItems = section.items || [];
+    const rows = [];
+    for (let index = 0; index < sectionItems.length; index += 1) {
+        const currentItem = sectionItems[index];
+        const nextItem = sectionItems[index + 1];
+        const shouldRenderColumns = Boolean(currentItem && currentItem.isColumn && nextItem && nextItem.isColumn);
+
+        if (shouldRenderColumns) {
+            rows.push(`<tr>
+                <td style="padding:0;">
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                        <tr>
+                            <td valign="top" width="50%" style="padding:0 18px 0 0;">${buildItemInner(currentItem)}</td>
+                            <td valign="top" width="50%" style="padding:0 0 0 18px; border-left:1px solid ${accentColor};">${buildItemInner(nextItem)}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>`);
+            index += 1;
+            continue;
+        }
+
+        rows.push(`<tr>
             <td style="padding:0;">
-                <div style="padding:18px 0; font-family:Arial,Helvetica,sans-serif;">
-                    ${itemTitle}
-                    <div style="font-size:16px; line-height:26px; color:#333333;">${itemContent}</div>
-                    ${itemImage}
-                </div>
+                ${buildItemInner(currentItem)}
             </td>
-        </tr>`;
-    }).join('');
+        </tr>`);
+    }
+
+    const itemsHtml = rows.join('');
 
     return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
         <tr>
@@ -1496,7 +1540,8 @@ function saveNewsletter() {
                 title: item.title,
                 content: item.content,
                 imageUrl: item.imageUrl,
-                linkUrl: item.linkUrl
+                linkUrl: item.linkUrl,
+                isColumn: Boolean(item.isColumn)
             }))
         })),
         categories: newsletterState.categories || DEFAULT_CATEGORIES,
