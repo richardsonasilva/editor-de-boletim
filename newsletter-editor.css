@@ -289,7 +289,13 @@ h3 {
     color: var(--muted);
 }
 
-.field-row input {
+.field-row input,
+.field-row select,
+.field-row textarea,
+.section-category-controls input,
+.section-category-controls select,
+.section-item-header input,
+.section-item-header select {
     width: 100%;
     padding: 12px 14px;
     border: 1px solid var(--border);
@@ -297,6 +303,45 @@ h3 {
     background: #fff;
     font: inherit;
     color: var(--text);
+}
+
+.section-category-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.section-category-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.section-category-controls .section-category-select {
+    flex: 1 1 220px;
+}
+
+.section-category-controls .section-category-new {
+    flex: 1 1 220px;
+}
+
+.add-category-button {
+    min-width: 110px;
+}
+
+.section-item-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.section-item-title,
+.section-item-link-url {
+    flex: 1 1 240px;
 }
 
 .sections-container {
