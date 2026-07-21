@@ -247,6 +247,7 @@ function saveCategories() {
 
 let dbRef;
 let manualHtmlEdit = false;
+let draggedSectionIndex = null;
 let newsletterState = {
     header: {
         logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510',
@@ -368,6 +369,50 @@ function normalizeSectionData(section = {}) {
     return baseSection;
 }
 
+function getExpandedSectionsSnapshot() {
+    const expandedSections = new Set();
+    document.querySelectorAll('.section-card.expanded').forEach((card) => {
+        const sectionIndex = Number(card.dataset.sectionIndex);
+        const section = newsletterState.sections[sectionIndex];
+        if (section) {
+            expandedSections.add(section);
+        }
+    });
+
+    return expandedSections;
+}
+
+function getExpandedIndexesFromSnapshot(expandedSections) {
+    const expandedIndexes = [];
+    newsletterState.sections.forEach((section, index) => {
+        if (expandedSections.has(section)) {
+            expandedIndexes.push(index);
+        }
+    });
+
+    return expandedIndexes;
+}
+
+function reorderSections(fromIndex, toIndex) {
+    if (fromIndex === toIndex) {
+        return;
+    }
+
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= newsletterState.sections.length || toIndex >= newsletterState.sections.length) {
+        return;
+    }
+
+    const expandedSections = getExpandedSectionsSnapshot();
+    const reorderedSections = [...newsletterState.sections];
+    const [movedSection] = reorderedSections.splice(fromIndex, 1);
+    reorderedSections.splice(toIndex, 0, movedSection);
+    newsletterState.sections = reorderedSections;
+
+    const expandedIndexes = getExpandedIndexesFromSnapshot(expandedSections);
+    renderSections(expandedIndexes);
+    buildPreview();
+}
+
 function createSection(index, sectionData = {}, isExpanded = false) {
     const normalizedSectionData = {
         ...sectionData,
@@ -387,11 +432,59 @@ function createSection(index, sectionData = {}, isExpanded = false) {
 
     const sectionCard = document.createElement('div');
     sectionCard.className = 'section-card accordion-item';
+    sectionCard.dataset.sectionIndex = String(index);
+
+    sectionCard.addEventListener('dragover', (event) => {
+        if (draggedSectionIndex === null || draggedSectionIndex === index) {
+            return;
+        }
+
+        event.preventDefault();
+        sectionCard.classList.add('drop-target');
+
+        if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'move';
+        }
+    });
+
+    sectionCard.addEventListener('dragleave', () => {
+        sectionCard.classList.remove('drop-target');
+    });
+
+    sectionCard.addEventListener('drop', (event) => {
+        event.preventDefault();
+        sectionCard.classList.remove('drop-target');
+
+        if (draggedSectionIndex === null || draggedSectionIndex === index) {
+            return;
+        }
+
+        reorderSections(draggedSectionIndex, index);
+    });
 
     const sectionToggle = document.createElement('button');
     sectionToggle.type = 'button';
     sectionToggle.className = 'accordion-toggle';
     sectionToggle.setAttribute('aria-expanded', String(isExpanded));
+    sectionToggle.draggable = true;
+
+    sectionToggle.addEventListener('dragstart', (event) => {
+        draggedSectionIndex = index;
+        sectionCard.classList.add('dragging');
+
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', String(index));
+        }
+    });
+
+    sectionToggle.addEventListener('dragend', () => {
+        draggedSectionIndex = null;
+        sectionCard.classList.remove('dragging');
+        document.querySelectorAll('.section-card.drop-target').forEach((card) => {
+            card.classList.remove('drop-target');
+        });
+    });
 
     const sectionLabel = document.createElement('span');
     sectionLabel.textContent = normalizedSectionData.badge || `Seção ${index + 1}`;

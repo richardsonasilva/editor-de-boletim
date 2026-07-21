@@ -443,7 +443,20 @@ h3 {
     font: inherit;
     font-weight: 700;
     text-align: left;
-    cursor: pointer;
+    cursor: grab;
+}
+
+.section-card.dragging {
+    opacity: 0.68;
+}
+
+.section-card.dragging .accordion-toggle {
+    cursor: grabbing;
+}
+
+.section-card.drop-target {
+    outline: 2px dashed #7a8fb5;
+    outline-offset: 3px;
 }
 
 .accordion-toggle:hover {
