@@ -172,7 +172,7 @@ function normalizeSectionData(section = {}) {
     return baseSection;
 }
 
-function createSection(index, sectionData = {}) {
+function createSection(index, sectionData = {}, isExpanded = false) {
     const normalizedSectionData = {
         ...sectionData,
         items: Array.isArray(sectionData.items) && sectionData.items.length
@@ -195,7 +195,7 @@ function createSection(index, sectionData = {}) {
     const sectionToggle = document.createElement('button');
     sectionToggle.type = 'button';
     sectionToggle.className = 'accordion-toggle';
-    sectionToggle.setAttribute('aria-expanded', 'false');
+    sectionToggle.setAttribute('aria-expanded', String(isExpanded));
 
     const sectionLabel = document.createElement('span');
     sectionLabel.textContent = normalizedSectionData.badge || `Seção ${index + 1}`;
@@ -208,6 +208,10 @@ function createSection(index, sectionData = {}) {
     sectionToggle.appendChild(sectionLabel);
     sectionToggle.appendChild(sectionIcon);
     sectionCard.appendChild(sectionToggle);
+
+    if (isExpanded) {
+        sectionCard.classList.add('expanded');
+    }
 
     const sectionContent = document.createElement('div');
     sectionContent.className = 'accordion-content';
@@ -288,7 +292,7 @@ function createSection(index, sectionData = {}) {
             linkUrl: ''
         });
         newsletterState.sections[index] = section;
-        renderSections();
+        renderSections([index]);
         buildPreview();
     });
     sectionContent.appendChild(addItemButton);
@@ -331,7 +335,7 @@ function createSection(index, sectionData = {}) {
                 });
             }
             newsletterState.sections[index] = section;
-            renderSections();
+            renderSections([index]);
             buildPreview();
         });
         itemHeader.appendChild(removeItemButton);
@@ -423,7 +427,7 @@ function applyFormat(sectionBody, command) {
     }
 }
 
-function renderSections() {
+function renderSections(expandedSectionIndexes = []) {
     elements.sectionsContainer.innerHTML = '';
     newsletterState.sections = newsletterState.sections || [];
     newsletterState.sections = newsletterState.sections.map(normalizeSectionData);
@@ -433,8 +437,10 @@ function renderSections() {
         return;
     }
 
+    const expandedIndexes = new Set(expandedSectionIndexes);
+
     newsletterState.sections.forEach((section, index) => {
-        const sectionCard = createSection(index, section);
+        const sectionCard = createSection(index, section, expandedIndexes.has(index));
         elements.sectionsContainer.appendChild(sectionCard);
     });
 }
@@ -494,35 +500,60 @@ function getAccentColor(section) {
     return '#d98341';
 }
 
+function getCategoryStyle(categoryName) {
+    const normalizedCategory = normalizeCategoryName(categoryName);
+    const categoryStyles = {
+        ESPECIAL: {
+            imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE67649AC1801764E704025613A',
+            imageWidth: 34,
+            imageHeight: 34,
+            imageStyle: 'display:block;',
+            textStyle: 'font-size:12px; color:#fb9e37; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;',
+            wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+            innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'
+        }
+    };
+
+    return categoryStyles[normalizedCategory] || null;
+}
+
 function buildSectionMarkup(section) {
     const accentColor = getAccentColor(section);
-    const badge = section.badge ? `<div style="display:inline-block; margin-bottom:12px; padding:6px 10px; border-radius:999px; background:${accentColor}22; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;">${escapeHtml(section.badge)}</div>` : '';
+    const categoryStyle = getCategoryStyle(section.badge);
+    const badge = section.badge ? (categoryStyle
+        ? `<div style="${categoryStyle.wrapperStyle}"><span style="${categoryStyle.innerStyle || 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'}"><img src="${escapeHtml(categoryStyle.imageSrc)}" alt="${escapeHtml(section.badge)}" width="${categoryStyle.imageWidth}" height="${categoryStyle.imageHeight}" style="${categoryStyle.imageStyle}" /><span style="${categoryStyle.textStyle}">${escapeHtml(section.badge)}</span></span></div>`
+        : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${accentColor}; color:${accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
+        : '';
 
     const itemsHtml = (section.items || []).map((item) => {
-        const itemTitle = item.title ? `<div style="font-size:20px; color:${accentColor}; font-weight:700; margin-bottom:6px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:none;">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</div>` : '';
+        const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:#f28528; text-decoration:underline; text-decoration-color:#f28528; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:#f28528; text-decoration:underline; text-decoration-color:#f28528; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
         const itemContent = item.content || '<p>Adicione conteúdo para este assunto.</p>';
-        const itemImage = item.imageUrl ? `<div style="margin:16px 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
+        const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
         return `<tr>
             <td style="padding:0;">
                 <div style="padding:18px 0; font-family:Arial,Helvetica,sans-serif;">
                     ${itemTitle}
-                    <div style="font-size:16px; line-height:24px; color:#666666;">${itemContent}</div>
+                    <div style="font-size:16px; line-height:26px; color:#333333;">${itemContent}</div>
                     ${itemImage}
                 </div>
             </td>
         </tr>`;
     }).join('');
 
-    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #e5e7eb; overflow:hidden;">
+    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
         <tr>
-            <td style="padding:0; border-left:4px solid ${accentColor};">
+            <td style="padding:0;">
                 <div style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
                     ${badge}
-                    <div style="height:1px; background:#e5e7eb; margin:10px 0 16px;"></div>
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                        ${itemsHtml}
-                    </table>
+                    <div style="display:flex; padding-top:10px;">
+                        <div style="width:1px; min-height:100%; background:${accentColor}; margin-right:18px; flex-shrink:0; border-radius:999px;"></div>
+                        <div style="flex:1;">
+                            <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                                ${itemsHtml}
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </td>
         </tr>
@@ -664,9 +695,6 @@ function buildEmailHeader() {
             <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
           </tr>
           ` : ''}
-          <tr>
-            <td bgcolor="#ffffff" colspan="6" height="30">&nbsp;</td>
-          </tr>
         </tbody>
       </table>`;
 }
