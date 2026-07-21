@@ -248,6 +248,7 @@ function saveCategories() {
 let dbRef;
 let manualHtmlEdit = false;
 let draggedSectionIndex = null;
+let linkModalState = null;
 let newsletterState = {
     header: {
         logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510',
@@ -350,7 +351,7 @@ function normalizeSectionData(section = {}) {
         items: []
     };
 
-    if (Array.isArray(section.items) && section.items.length) {
+    if (Array.isArray(section.items)) {
         baseSection.items = section.items.map((item) => ({
             title: item.title || '',
             content: item.content || '<p>Digite o conteúdo da sessão aqui...</p>',
@@ -413,10 +414,322 @@ function reorderSections(fromIndex, toIndex) {
     buildPreview();
 }
 
+function closeLinkModal() {
+    if (linkModalState && linkModalState.onKeyDown) {
+        document.removeEventListener('keydown', linkModalState.onKeyDown);
+    }
+    if (linkModalState && linkModalState.overlay) {
+        linkModalState.overlay.remove();
+    }
+    linkModalState = null;
+}
+
+function applyLinkFromModal() {
+    if (!linkModalState) {
+        return;
+    }
+
+    const {
+        editorBody,
+        range,
+        onContentChange,
+        displayTextInput,
+        linkTypeSelect,
+        protocolSelect,
+        urlInput
+    } = linkModalState;
+
+    const displayText = (displayTextInput.value || '').trim();
+    const selectedType = linkTypeSelect.value;
+    const rawUrl = (urlInput.value || '').trim();
+
+    if (!displayText) {
+        alert('Informe o texto do link.');
+        return;
+    }
+
+    if (!rawUrl) {
+        alert('Informe a URL do link.');
+        return;
+    }
+
+    let href = rawUrl;
+    if (selectedType === 'email') {
+        href = rawUrl.startsWith('mailto:') ? rawUrl : `mailto:${rawUrl}`;
+    } else if (!/^https?:\/\//i.test(rawUrl)) {
+        href = `${protocolSelect.value}${rawUrl}`;
+    }
+
+    editorBody.focus();
+
+    const selection = window.getSelection();
+    if (!selection || !range) {
+        closeLinkModal();
+        return;
+    }
+
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.textContent = displayText;
+
+    range.deleteContents();
+    range.insertNode(anchor);
+
+    const caretRange = document.createRange();
+    caretRange.setStartAfter(anchor);
+    caretRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(caretRange);
+
+    if (typeof onContentChange === 'function') {
+        onContentChange();
+    }
+
+    closeLinkModal();
+}
+
+function openLinkModal(editorBody, onContentChange) {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+        alert('Selecione uma palavra ou trecho para inserir o link.');
+        return;
+    }
+
+    const selectedRange = selection.getRangeAt(0);
+    if (!editorBody.contains(selectedRange.commonAncestorContainer)) {
+        alert('Selecione um texto dentro do conteúdo do assunto.');
+        return;
+    }
+
+    closeLinkModal();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'link-modal-overlay';
+
+    const modal = document.createElement('div');
+    modal.className = 'link-modal';
+
+    const header = document.createElement('div');
+    header.className = 'link-modal-header';
+    header.innerHTML = '<strong>Inserir link</strong>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'link-modal-close';
+    closeBtn.textContent = 'x';
+    closeBtn.addEventListener('click', closeLinkModal);
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'link-modal-body';
+
+    const displayTextLabel = document.createElement('label');
+    displayTextLabel.textContent = 'Exibir Texto';
+    const displayTextInput = document.createElement('input');
+    displayTextInput.type = 'text';
+    displayTextInput.value = selection.toString().trim();
+
+    const linkTypeLabel = document.createElement('label');
+    linkTypeLabel.textContent = 'Tipo de hiperlink';
+    const linkTypeSelect = document.createElement('select');
+    linkTypeSelect.innerHTML = '<option value="url">URL</option><option value="email">E-mail</option>';
+
+    const row = document.createElement('div');
+    row.className = 'link-modal-row';
+
+    const protocolWrap = document.createElement('div');
+    const protocolLabel = document.createElement('label');
+    protocolLabel.textContent = 'Protocolo';
+    const protocolSelect = document.createElement('select');
+    protocolSelect.innerHTML = '<option value="http://">http://</option><option value="https://" selected>https://</option>';
+    protocolWrap.appendChild(protocolLabel);
+    protocolWrap.appendChild(protocolSelect);
+
+    const urlWrap = document.createElement('div');
+    const urlLabel = document.createElement('label');
+    urlLabel.textContent = 'URL';
+    const urlInput = document.createElement('input');
+    urlInput.type = 'text';
+    urlInput.placeholder = 'www.exemplo.com.br';
+    urlWrap.appendChild(urlLabel);
+    urlWrap.appendChild(urlInput);
+
+    row.appendChild(protocolWrap);
+    row.appendChild(urlWrap);
+
+    body.appendChild(displayTextLabel);
+    body.appendChild(displayTextInput);
+    body.appendChild(linkTypeLabel);
+    body.appendChild(linkTypeSelect);
+    body.appendChild(row);
+    modal.appendChild(body);
+
+    const footer = document.createElement('div');
+    footer.className = 'link-modal-footer';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'secondary';
+    cancelBtn.textContent = 'Cancelar';
+    cancelBtn.addEventListener('click', closeLinkModal);
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'primary';
+    okBtn.textContent = 'OK';
+    okBtn.addEventListener('click', applyLinkFromModal);
+
+    footer.appendChild(cancelBtn);
+    footer.appendChild(okBtn);
+    modal.appendChild(footer);
+
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+            closeLinkModal();
+        }
+    });
+
+    const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
+            closeLinkModal();
+        }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    linkTypeSelect.addEventListener('change', () => {
+        const isEmail = linkTypeSelect.value === 'email';
+        protocolSelect.disabled = isEmail;
+        if (isEmail) {
+            protocolSelect.value = 'https://';
+            urlInput.placeholder = 'nome@dominio.com';
+        } else {
+            urlInput.placeholder = 'www.exemplo.com.br';
+        }
+    });
+
+    linkModalState = {
+        overlay,
+        editorBody,
+        range: selectedRange.cloneRange(),
+        onContentChange,
+        displayTextInput,
+        linkTypeSelect,
+        protocolSelect,
+        urlInput,
+        onKeyDown
+    };
+
+    displayTextInput.focus();
+    displayTextInput.select();
+}
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function buildEditorImageBlock(imageUrl) {
+    const imageBlock = document.createElement('div');
+    imageBlock.className = 'editor-image-block align-center';
+    imageBlock.contentEditable = 'false';
+
+    const image = document.createElement('img');
+    image.src = imageUrl;
+    image.alt = 'Imagem do assunto';
+    image.loading = 'lazy';
+    image.draggable = false;
+
+    imageBlock.appendChild(image);
+    return imageBlock;
+}
+
+function clearSelectedImage(sectionBody) {
+    sectionBody.querySelectorAll('.editor-image-block.is-selected').forEach((block) => {
+        block.classList.remove('is-selected');
+    });
+}
+
+function selectImageBlock(sectionBody, imageBlock) {
+    clearSelectedImage(sectionBody);
+    if (imageBlock) {
+        imageBlock.classList.add('is-selected');
+    }
+}
+
+function getSelectedImageBlock(sectionBody) {
+    return sectionBody.querySelector('.editor-image-block.is-selected');
+}
+
+function applyImageAlignment(sectionBody, align) {
+    const imageBlock = getSelectedImageBlock(sectionBody);
+    if (!imageBlock) {
+        alert('Selecione uma imagem para reposicionar.');
+        return false;
+    }
+
+    imageBlock.classList.remove('align-left', 'align-center', 'align-right');
+    imageBlock.classList.add(`align-${align}`);
+    return true;
+}
+
+function resizeSelectedImage(sectionBody, deltaPercent) {
+    const imageBlock = getSelectedImageBlock(sectionBody);
+    if (!imageBlock) {
+        alert('Selecione uma imagem para redimensionar.');
+        return false;
+    }
+
+    const currentWidth = imageBlock.offsetWidth || 320;
+    const nextWidth = clamp(Math.round(currentWidth * (1 + deltaPercent)), 140, 900);
+    imageBlock.style.width = `${nextWidth}px`;
+    return true;
+}
+
+function ensureEditorImageBehaviors(sectionBody, onContentChange) {
+    sectionBody.querySelectorAll('img').forEach((image) => {
+        if (image.closest('.editor-image-block')) {
+            return;
+        }
+
+        const imageBlock = buildEditorImageBlock(image.getAttribute('src') || '');
+        imageBlock.style.width = `${Math.max(220, Math.min(680, image.clientWidth || 380))}px`;
+        image.replaceWith(imageBlock);
+    });
+
+    sectionBody.querySelectorAll('.editor-image-block').forEach((imageBlock) => {
+        imageBlock.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            selectImageBlock(sectionBody, imageBlock);
+        });
+    });
+
+    sectionBody.addEventListener('click', (event) => {
+        if (!event.target.closest('.editor-image-block')) {
+            clearSelectedImage(sectionBody);
+        }
+    });
+
+    // Sync after manual resize using the native CSS resize handle.
+    sectionBody.addEventListener('mouseup', () => {
+        if (sectionBody.isConnected) {
+            onContentChange();
+        }
+    });
+}
+
 function createSection(index, sectionData = {}, isExpanded = false) {
     const normalizedSectionData = {
         ...sectionData,
-        items: Array.isArray(sectionData.items) && sectionData.items.length
+        items: Array.isArray(sectionData.items)
             ? sectionData.items
             : [{
                 title: '',
@@ -617,15 +930,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         removeItemButton.addEventListener('click', () => {
             const section = newsletterState.sections[index] || { items: [] };
             section.items = section.items || [];
-            section.items.splice(itemIndex, 1);
-            if (!section.items.length) {
-                section.items.push({
-                    title: '',
-                    content: '<p>Digite o conteúdo do assunto aqui...</p>',
-                    imageUrl: '',
-                    linkUrl: ''
-                });
-            }
+            section.items = section.items.filter((_, currentIndex) => currentIndex !== itemIndex);
             newsletterState.sections[index] = section;
             renderSections([index]);
             buildPreview();
@@ -634,17 +939,18 @@ function createSection(index, sectionData = {}, isExpanded = false) {
 
         itemCard.appendChild(itemHeader);
 
-        const itemFields = document.createElement('div');
-        itemFields.className = 'field-row item-fields';
+        const legacyImageUrl = itemData.imageUrl || '';
 
-        const itemImageUrl = document.createElement('input');
-        itemImageUrl.type = 'text';
-        itemImageUrl.placeholder = 'URL da imagem (opcional)';
-        itemImageUrl.value = itemData.imageUrl || '';
-        itemImageUrl.className = 'section-field';
-        itemFields.appendChild(itemImageUrl);
+        const itemToolbar = document.createElement('div');
+        itemToolbar.className = 'editor-toolbar';
 
-        itemCard.appendChild(itemFields);
+        const toolbarButtons = [
+            { label: 'B', title: 'Negrito', command: 'B' },
+            { label: 'I', title: 'Italico', command: 'I' },
+            { label: 'U', title: 'Sublinhado', command: 'U' },
+            { label: '1.', title: 'Lista numerada', command: 'OL' },
+            { label: '•', title: 'Lista sem numeros', command: 'UL' }
+        ];
 
         const itemBody = document.createElement('div');
         itemBody.className = 'section-body section-item-body';
@@ -652,15 +958,115 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemBody.dataset.sectionIndex = index;
         itemBody.dataset.itemIndex = itemIndex;
         itemBody.innerHTML = itemData.content || '<p>Digite o conteúdo do assunto aqui...</p>';
+        ensureEditorImageBehaviors(itemBody, updateItem);
+
+        toolbarButtons.forEach(({ label, title, command }) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.title = title;
+            button.addEventListener('click', () => {
+                applyFormat(itemBody, command);
+                updateItem();
+            });
+            itemToolbar.appendChild(button);
+        });
+
+        const linkButton = document.createElement('button');
+        linkButton.type = 'button';
+        linkButton.textContent = 'Link';
+        linkButton.title = 'Inserir link';
+        linkButton.addEventListener('click', () => {
+            openLinkModal(itemBody, updateItem);
+        });
+        itemToolbar.appendChild(linkButton);
+
+        const imageButton = document.createElement('button');
+        imageButton.type = 'button';
+        imageButton.textContent = 'Imagem';
+        imageButton.title = 'Inserir imagem por URL';
+        imageButton.addEventListener('click', () => {
+            if (insertImageFromUrl(itemBody)) {
+                ensureEditorImageBehaviors(itemBody, updateItem);
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageButton);
+
+        const imageAlignLeftButton = document.createElement('button');
+        imageAlignLeftButton.type = 'button';
+        imageAlignLeftButton.textContent = 'Img Esq';
+        imageAlignLeftButton.title = 'Alinhar imagem a esquerda';
+        imageAlignLeftButton.addEventListener('click', () => {
+            if (applyImageAlignment(itemBody, 'left')) {
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageAlignLeftButton);
+
+        const imageAlignCenterButton = document.createElement('button');
+        imageAlignCenterButton.type = 'button';
+        imageAlignCenterButton.textContent = 'Img Centro';
+        imageAlignCenterButton.title = 'Alinhar imagem ao centro';
+        imageAlignCenterButton.addEventListener('click', () => {
+            if (applyImageAlignment(itemBody, 'center')) {
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageAlignCenterButton);
+
+        const imageAlignRightButton = document.createElement('button');
+        imageAlignRightButton.type = 'button';
+        imageAlignRightButton.textContent = 'Img Dir';
+        imageAlignRightButton.title = 'Alinhar imagem a direita';
+        imageAlignRightButton.addEventListener('click', () => {
+            if (applyImageAlignment(itemBody, 'right')) {
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageAlignRightButton);
+
+        const imageSmallerButton = document.createElement('button');
+        imageSmallerButton.type = 'button';
+        imageSmallerButton.textContent = 'Img -';
+        imageSmallerButton.title = 'Diminuir imagem';
+        imageSmallerButton.addEventListener('click', () => {
+            if (resizeSelectedImage(itemBody, -0.12)) {
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageSmallerButton);
+
+        const imageLargerButton = document.createElement('button');
+        imageLargerButton.type = 'button';
+        imageLargerButton.textContent = 'Img +';
+        imageLargerButton.title = 'Aumentar imagem';
+        imageLargerButton.addEventListener('click', () => {
+            if (resizeSelectedImage(itemBody, 0.12)) {
+                updateItem();
+            }
+        });
+        itemToolbar.appendChild(imageLargerButton);
+
+        itemCard.appendChild(itemToolbar);
         itemCard.appendChild(itemBody);
 
         function updateItem() {
+            if (!itemCard.isConnected) {
+                return;
+            }
+
             const section = newsletterState.sections[index] || { items: [] };
             section.items = section.items || [];
+
+            if (itemIndex < 0 || itemIndex >= section.items.length) {
+                return;
+            }
+
             section.items[itemIndex] = {
                 title: itemTitle.value,
                 content: itemBody.innerHTML,
-                imageUrl: itemImageUrl.value,
+                imageUrl: legacyImageUrl,
                 linkUrl: itemLinkUrl.value
             };
             newsletterState.sections[index] = section;
@@ -669,7 +1075,6 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         }
 
         itemTitle.addEventListener('input', updateItem);
-        itemImageUrl.addEventListener('input', updateItem);
         itemLinkUrl.addEventListener('input', updateItem);
         itemBody.addEventListener('input', updateItem);
 
@@ -711,13 +1116,97 @@ function applyFormat(sectionBody, command) {
         case 'I':
             document.execCommand('italic');
             break;
-        case 'H3':
-            document.execCommand('formatBlock', false, 'h3');
+        case 'U':
+            document.execCommand('underline');
             break;
-        case 'LI':
+        case 'OL':
+            document.execCommand('insertOrderedList');
+            break;
+        case 'UL':
             document.execCommand('insertUnorderedList');
             break;
     }
+}
+
+function insertImageFromUrl(sectionBody) {
+    const rawImageUrl = window.prompt('Informe a URL da imagem:');
+    const imageUrl = String(rawImageUrl || '').trim();
+
+    if (!imageUrl) {
+        return false;
+    }
+
+    sectionBody.focus();
+
+    const selection = window.getSelection();
+    const imageBlock = buildEditorImageBlock(imageUrl);
+    imageBlock.style.width = '420px';
+
+    if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        if (sectionBody.contains(range.commonAncestorContainer)) {
+            range.deleteContents();
+            range.insertNode(imageBlock);
+
+            const breakAfter = document.createElement('p');
+            breakAfter.innerHTML = '<br>';
+            imageBlock.after(breakAfter);
+
+            const caret = document.createRange();
+            caret.selectNodeContents(breakAfter);
+            caret.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(caret);
+
+            selectImageBlock(sectionBody, imageBlock);
+            return true;
+        }
+    }
+
+    sectionBody.appendChild(imageBlock);
+    selectImageBlock(sectionBody, imageBlock);
+    return true;
+}
+
+function prepareEditorContentForOutput(rawHtml) {
+    const container = document.createElement('div');
+    container.innerHTML = rawHtml || '';
+
+    container.querySelectorAll('.editor-image-block').forEach((imageBlock) => {
+        const image = imageBlock.querySelector('img');
+        if (!image) {
+            imageBlock.remove();
+            return;
+        }
+
+        const outputWrap = document.createElement('div');
+        outputWrap.style.margin = '14px 0';
+
+        if (imageBlock.classList.contains('align-left')) {
+            outputWrap.style.textAlign = 'left';
+        } else if (imageBlock.classList.contains('align-right')) {
+            outputWrap.style.textAlign = 'right';
+        } else {
+            outputWrap.style.textAlign = 'center';
+        }
+
+        const outputImage = image.cloneNode(true);
+        outputImage.style.display = 'inline-block';
+        outputImage.style.maxWidth = '100%';
+        outputImage.style.height = 'auto';
+        if (imageBlock.style.width) {
+            outputImage.style.width = imageBlock.style.width;
+        }
+
+        outputWrap.appendChild(outputImage);
+        imageBlock.replaceWith(outputWrap);
+    });
+
+    container.querySelectorAll('.editor-image-block.is-selected').forEach((element) => {
+        element.classList.remove('is-selected');
+    });
+
+    return container.innerHTML;
 }
 
 function renderSections(expandedSectionIndexes = []) {
@@ -810,7 +1299,7 @@ function buildSectionMarkup(section) {
 
     const itemsHtml = (section.items || []).map((item) => {
         const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
-        const itemContent = item.content || '<p>Adicione conteúdo para este assunto.</p>';
+        const itemContent = prepareEditorContentForOutput(item.content || '<p>Adicione conteúdo para este assunto.</p>');
         const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
         return `<tr>

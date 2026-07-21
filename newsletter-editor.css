@@ -723,6 +723,10 @@ h3 {
     background: var(--primary-soft);
 }
 
+.editor-toolbar button:last-child {
+    padding-inline: 14px;
+}
+
 .section-body {
     min-height: 160px;
     padding: 14px;
@@ -735,6 +739,126 @@ h3 {
 
 .section-body:focus {
     outline: 2px solid var(--primary-soft);
+}
+
+.editor-image-block {
+    display: block;
+    width: 420px;
+    max-width: 100%;
+    min-width: 140px;
+    resize: both;
+    overflow: auto;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 4px;
+    margin: 14px auto;
+    background: #ffffff;
+}
+
+.editor-image-block img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.editor-image-block.is-selected {
+    border-color: #5b8def;
+    box-shadow: 0 0 0 2px rgba(91, 141, 239, 0.18);
+}
+
+.editor-image-block.align-left {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.editor-image-block.align-center {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.editor-image-block.align-right {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+.link-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+}
+
+.link-modal {
+    width: 100%;
+    max-width: 560px;
+    background: #ffffff;
+    border: 1px solid #cfd8e3;
+    border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.24);
+}
+
+.link-modal-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid #d7dee8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.link-modal-close {
+    border: 0;
+    background: transparent;
+    color: #334155;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.link-modal-body {
+    padding: 14px;
+    display: grid;
+    gap: 8px;
+}
+
+.link-modal-body label {
+    font-size: 0.92rem;
+    color: #334155;
+}
+
+.link-modal-body input,
+.link-modal-body select {
+    width: 100%;
+    border: 1px solid #cfd8e3;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    background: #ffffff;
+}
+
+.link-modal-row {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 12px;
+}
+
+.link-modal-footer {
+    border-top: 1px solid #d7dee8;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+@media (max-width: 600px) {
+    .link-modal-row {
+        grid-template-columns: 1fr;
+    }
 }
 
 .section-divider {
