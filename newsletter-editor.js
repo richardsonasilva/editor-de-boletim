@@ -781,21 +781,19 @@ function togglePanel(panelKey) {
     if (!panelElement) return;
     const currentlyCollapsed = panelElement.classList.contains('collapsed');
     setPanelVisibility(panelKey, currentlyCollapsed);
-    // update the rail indicator when a panel is opened
-    if (currentlyCollapsed) {
-        updateRailCurrent(panelKey);
-    }
+    // keep icon states synchronized with all currently open panels
+    updateRailCurrent();
 }
 
-function updateRailCurrent(panelKey) {
-    const btn = document.querySelector(`.panel-toggle[data-panel="${panelKey}"]`);
-    const rail = document.getElementById('railCurrent');
-    if (!btn || !rail) return;
-    const icon = btn.dataset.icon || '';
-    rail.textContent = icon;
-    // update active state in menu
-    document.querySelectorAll('.panel-rail-menu .panel-toggle').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+function updateRailCurrent() {
+    document.querySelectorAll('.panel-rail-menu .panel-toggle').forEach((button) => {
+        const panelKey = button.dataset.panel;
+        const panelElement = document.querySelector(`.panel[data-panel="${panelKey}"]`);
+        const isOpen = Boolean(panelElement && !panelElement.classList.contains('collapsed'));
+
+        button.classList.toggle('active', isOpen);
+        button.setAttribute('aria-pressed', String(isOpen));
+    });
 }
 
 function buildEmailHtml() {
@@ -1025,6 +1023,17 @@ function clearNewsletter() {
 }
 
 function initEventListeners() {
+    const menuHomeBtn = document.getElementById('menuHomeBtn');
+    if (menuHomeBtn) {
+        menuHomeBtn.addEventListener('click', () => {
+            const nav = document.querySelector('.panel-nav');
+            if (!nav) return;
+
+            const isRolledUp = nav.classList.toggle('rolled-up');
+            menuHomeBtn.setAttribute('aria-expanded', String(!isRolledUp));
+        });
+    }
+
     elements.addSectionBtn.addEventListener('click', addSection);
     elements.saveNewsletterBtn.addEventListener('click', saveNewsletter);
     elements.generateHtmlBtn.addEventListener('click', () => {
@@ -1049,30 +1058,11 @@ function initEventListeners() {
         button.setAttribute('aria-pressed', String(!panelElement.classList.contains('collapsed')));
         button.addEventListener('click', () => {
             togglePanel(panelKey);
-            // collapse the rail menu after selection for cleaner UX
-            const nav = document.querySelector('.panel-nav');
-            if (nav && nav.classList.contains('expanded')) {
-                setTimeout(() => nav.classList.remove('expanded'), 120);
-            }
-            // ensure the rail current updates to this icon
-            updateRailCurrent(panelKey);
         });
     });
 
     // initialize the rail current indicator to the first open panel
-    const firstOpen = document.querySelector('.panel-toggle[aria-pressed="true"]');
-    if (firstOpen) updateRailCurrent(firstOpen.dataset.panel);
-
-    // rail current toggles the rail menu
-    const rail = document.getElementById('railCurrent');
-    if (rail) {
-        rail.style.cursor = 'pointer';
-        rail.addEventListener('click', () => {
-            const nav = document.querySelector('.panel-nav');
-            if (!nav) return;
-            nav.classList.toggle('expanded');
-        });
-    }
+    updateRailCurrent();
 
     elements.generatedHtml.addEventListener('input', () => {
         manualHtmlEdit = true;

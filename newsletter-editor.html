@@ -10,8 +10,7 @@
     <div class="app-shell">
         <header class="app-header">
             <div>
-                <h1>Editor de Newsletter</h1>                
-                <p>Crie newsletters com seções, salve no Firebase e gere o conteúdo pronto.</p>
+                <br><h1>Editor de Boletim Semanal</h1>                                
             </div>
             <div class="firebase-warning">
                 <strong>Atenção:</strong> configure `newsletter-editor.js` com suas credenciais Firebase.
@@ -21,11 +20,13 @@
         <main class="app-main">
             <aside class="panel-nav" aria-hidden="false">
                 <div class="panel-rail">
-                    <div class="panel-rail-current" id="railCurrent" aria-hidden="true">📰</div>
                     <div class="panel-rail-menu" role="tablist" aria-orientation="vertical">
-                        <button type="button" data-panel="sections" class="panel-toggle" data-icon="📰" data-label="Seções" aria-label="Seções" title="Seções"></button>
-                        <button type="button" data-panel="preview" class="panel-toggle" data-icon="👁️" data-label="Prévia" aria-label="Prévia" title="Prévia"></button>
-                        <button type="button" data-panel="html" class="panel-toggle" data-icon="</>" data-label="HTML" aria-label="HTML" title="HTML"></button>
+                        <button type="button" id="menuHomeBtn" class="panel-home-button" data-icon="⌂" data-label="Home" aria-label="Home" aria-expanded="true" title="Home"></button>
+                        <div class="panel-rail-options">
+                            <button type="button" data-panel="sections" class="panel-toggle" data-icon="✎" data-label="Seções" aria-label="Seções" title="Seções"></button>
+                            <button type="button" data-panel="preview" class="panel-toggle" data-icon="◉" data-label="Prévia" aria-label="Prévia" title="Prévia"></button>
+                            <button type="button" data-panel="html" class="panel-toggle" data-icon="<>" data-label="HTML" aria-label="HTML" title="HTML"></button>
+                        </div>
                     </div>
                 </div>
             </aside>

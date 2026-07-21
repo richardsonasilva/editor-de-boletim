@@ -7,6 +7,9 @@
     --primary: #2563eb;
     --primary-soft: #e0ebff;
     --danger: #dc2626;
+    --rail-accent: #8a43cc;
+    --rail-accent-strong: #6f2eb2;
+    --rail-accent-soft: #e8d2fb;
 }
 
 * {
@@ -60,105 +63,159 @@ body {
 }
 
 .panel-nav {
-    position: fixed;    
-    top: 7%;
-    left: 13px;
-    transform: translateY(-50%);
+    position: fixed;
+    top: 38px;
+    left: 20px;
     z-index: 60;
     pointer-events: auto;
 }
 
 .panel-rail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    position: relative; /* anchor for absolute menu so expansion doesn't change layout */
-}
-
-.panel-rail-current {
-    width: 64px;
-    height: 64px;
+    background: linear-gradient(180deg, #b86be8 0%, #8a43cc 100%);
     border-radius: 999px;
-    background: var(--primary);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.4rem;
-    box-shadow: 0 12px 30px rgba(15,23,42,0.16);
+    padding: 12px 8px;
+    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.14);
 }
 
 .panel-rail-menu {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 8px 6px;
-    background: transparent;
-    /* position absolutely below the current indicator so the rail container doesn't grow */
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    left: auto;
-    width: 100%;
-    box-sizing: border-box;
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
-    transform: translateY(-6px);
-    transition: max-height 220ms ease, opacity 220ms ease, transform 180ms ease;
-    pointer-events: none;
+    gap: 14px;
 }
 
-/* expanded state when panel-nav has .expanded */
-.panel-nav.expanded .panel-rail-menu {
-    max-height: 1000px; /* large enough to show items */
+.panel-rail-options {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    max-height: 260px;
     opacity: 1;
-    transform: none;
-    pointer-events: auto;
+    overflow: hidden;
+    transform: translateY(0);
+    transition: max-height 260ms ease, opacity 200ms ease, transform 240ms ease;
+}
+
+.panel-nav.rolled-up .panel-rail-options {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-20px);
 }
 
 .panel-rail-menu .panel-toggle {
-    width: 52px;
-    height: 52px;
+    width: 48px;
+    height: 48px;
     border-radius: 999px;
-    border: none;
-    background: #4f65a8;
-    color: #fff;
-    display: inline-flex;
+    border: 2px solid transparent;
+    background: rgba(255, 255, 255, 0.9);
+    color: #5f3a8f;
+    display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.1rem;
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
+    min-height: auto;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(15,23,42,0.12);
-    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    transition: transform 0.18s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    position: relative;
+    overflow: hidden;
 }
 
 .panel-rail-menu .panel-toggle:hover {
-    transform: translateX(-6px);
+    background: #f2e5fd;
+    border-color: #d6b5f0;
+    color: #50277f;
+    transform: scale(1.03);
 }
 
 .panel-rail-menu .panel-toggle::before {
     content: attr(data-icon);
+    position: relative;
+    z-index: 2;
+    line-height: 1;
+}
+
+.panel-home-button {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    border: 2px solid var(--rail-accent-soft);
+    background: linear-gradient(180deg, #a856dd 0%, #7b35bf 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    /*box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.38), 0 6px 16px rgba(77, 20, 122, 0.35);*/
+}
+
+.panel-home-button:hover {
+    background: linear-gradient(180deg, #b562e7 0%, #8740c8 100%);
+    transform: scale(1.03);
+}
+
+.panel-home-button::before {
+    content: '';
+    width: 19px;
+    height: 19px;
+    position: relative;
+    z-index: 2;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5.5 9.7V21h13V9.7'/%3E%3Cpath d='M10 21v-6h4v6'/%3E%3C/svg%3E");
 }
 
 .panel-rail-menu .panel-toggle.active {
-    background: var(--primary);
-    box-shadow: 0 16px 36px rgba(37,99,235,0.18);
+    background: linear-gradient(180deg, var(--rail-accent) 0%, var(--rail-accent-strong) 100%);
+    border-color: #f3e9fd;
+    color: #ffffff;
+    /*box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.36), 0 5px 14px rgba(77, 20, 122, 0.3);*/
 }
 
-/* tooltip label on left */
+.panel-rail-menu .panel-toggle.active:hover {
+    background: linear-gradient(180deg, #9d53db 0%, #7b36bf 100%);
+}
+
 .panel-rail-menu .panel-toggle:hover::after {
     content: attr(data-label);
     position: absolute;
-    right: 74px;
-    background: rgba(30,41,59,0.95);
-    color: #fff;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 0.85rem;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: #ffffff;
+    color: #111827;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
     white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+
+.panel-home-button:hover::after {
+    content: attr(data-label);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: #ffffff;
+    color: #111827;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
 }
 
 .panel-nav-title {
