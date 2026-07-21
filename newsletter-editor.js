@@ -20,8 +20,152 @@ const DEFAULT_CATEGORIES = [
     'SEXTÔ',
     'EJEF',
     'EPROC',
+    'PROCESSOS ELETRÔNICOS',
     'ONDE ENCONTRAR'
 ];
+
+const CATEGORY_STYLES = {
+    ESPECIAL: {
+        color: '#fb9e37',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE67649AC1801764E704025613A',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    PESSOAL: {
+        color: '#48b6df',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E66C44D0',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    JUDICIAL: {
+        color: '#e86d6d',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E64944B0',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    ADMINISTRATIVO: {
+        color: '#b870c8',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E59A4432',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    INFORMATIVO: {
+        color: '#eb6219',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE679A50ABB017A9BCE9CA1405A',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    CAMPANHAS: {
+        color: '#d98341',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E5D74450',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    CORREGEDORIA: {
+        color: '#808040',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE57431EBED017459945E044606',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    CLASSIFICADOS: {
+        color: '#7E3466',
+        imageSrc: 'https://www.tjmg.jus.br/data/files/82/75/DC/CC/D10E491041C3FB499518CCA8/icone_classificados%20_1_.png',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    'SEXTÔ': {
+        color: '#39bfc4',
+        imageSrc: 'https://www.tjmg.jus.br/data/files/5A/E2/FD/7F/F5D998101992A6982C08CCA8/icone_sexto_verde.png',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    EJEF: {
+        color: '#0088cf',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE57A9CC0A5017AA55A76D03790',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    EPROC: {
+        color: '#64c162',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E68F44F0',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    'PROCESSOS ELETRÔNICOS': {
+        color: '#64c162',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E68F44F0',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    'PROCESSOS ELETRONICOS': {
+        color: '#64c162',
+        imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E68F44F0',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    },
+    'ONDE ENCONTRAR': {
+        color: '#6E2673',
+        imageSrc: 'http://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE679A50ABB017A9BCE9C1F3FCA',
+        imageWidth: 34,
+        imageHeight: 34,
+        imageStyle: 'display:block;',
+        wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
+        innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;',
+        textStyle: 'font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;'
+    }
+};
 
 function getStoredCategories() {
     try {
@@ -29,7 +173,14 @@ function getStoredCategories() {
         if (stored) {
             const parsed = JSON.parse(stored);
             if (Array.isArray(parsed) && parsed.length) {
-                return parsed;
+                const mergedCategories = [...DEFAULT_CATEGORIES];
+                parsed.forEach((category) => {
+                    const normalizedCategory = normalizeCategoryName(category);
+                    if (normalizedCategory && !mergedCategories.includes(normalizedCategory)) {
+                        mergedCategories.push(normalizedCategory);
+                    }
+                });
+                return mergedCategories;
             }
         }
     } catch (error) {
@@ -146,6 +297,51 @@ function initFirebase() {
     }
 }
 
+function hexToRgba(hex, alpha) {
+    const cleanHex = String(hex || '').replace('#', '').trim();
+    if (![3, 6].includes(cleanHex.length)) {
+        return null;
+    }
+
+    const fullHex = cleanHex.length === 3
+        ? cleanHex.split('').map((char) => char + char).join('')
+        : cleanHex;
+
+    const r = parseInt(fullHex.slice(0, 2), 16);
+    const g = parseInt(fullHex.slice(2, 4), 16);
+    const b = parseInt(fullHex.slice(4, 6), 16);
+
+    if ([r, g, b].some(Number.isNaN)) {
+        return null;
+    }
+
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function applySectionAccordionTheme(sectionCard, categoryName) {
+    const normalizedCategory = normalizeCategoryName(categoryName);
+    if (!normalizedCategory) {
+        sectionCard.classList.remove('category-themed');
+        sectionCard.style.removeProperty('--category-soft');
+        sectionCard.style.removeProperty('--category-soft-hover');
+        sectionCard.style.removeProperty('--category-soft-content');
+        sectionCard.style.removeProperty('--category-border');
+        return;
+    }
+
+    const accentColor = getAccentColor({ badge: normalizedCategory });
+    const softColor = hexToRgba(accentColor, 0.08) || '#f8fafc';
+    const softHoverColor = hexToRgba(accentColor, 0.14) || '#eef4ff';
+    const softContentColor = hexToRgba(accentColor, 0.05) || '#ffffff';
+    const borderColor = hexToRgba(accentColor, 0.32) || '#d1d9e6';
+
+    sectionCard.classList.add('category-themed');
+    sectionCard.style.setProperty('--category-soft', softColor);
+    sectionCard.style.setProperty('--category-soft-hover', softHoverColor);
+    sectionCard.style.setProperty('--category-soft-content', softContentColor);
+    sectionCard.style.setProperty('--category-border', borderColor);
+}
+
 function normalizeSectionData(section = {}) {
     const baseSection = {
         title: section.title || '',
@@ -216,6 +412,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
     const sectionContent = document.createElement('div');
     sectionContent.className = 'accordion-content';
 
+    applySectionAccordionTheme(sectionCard, normalizedSectionData.badge || '');
+
     const sectionHeaderRow = document.createElement('div');
     sectionHeaderRow.className = 'section-header-row';
 
@@ -264,6 +462,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             section.badge = newCategory;
             newsletterState.sections[index] = section;
             sectionLabel.textContent = section.badge || `Seção ${index + 1}`;
+            applySectionAccordionTheme(sectionCard, section.badge);
             categoryInput.value = '';
             saveCategories();
             buildPreview();
@@ -396,6 +595,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         }];
         newsletterState.sections[index] = currentSection;
         sectionLabel.textContent = currentSection.badge || `Seção ${index + 1}`;
+        applySectionAccordionTheme(sectionCard, currentSection.badge);
         buildPreview();
     }
 
@@ -474,7 +674,7 @@ function buildFooterPreview() {
         const footer = newsletterState.footer || {};
         return `
         <footer class="newsletter-footer" style="margin-top:18px;">
-            <div style="background:#ffffff; padding:18px; border-radius:12px; text-align:center; color:#333333; font-family: Arial, Helvetica, sans-serif;">
+            <div style="padding:18px; border-radius:12px; text-align:center; color:#333333; font-family: Arial, Helvetica, sans-serif;">
                 <div style="max-width:700px; margin:0 auto; font-size:14px; line-height:20px;">${escapeHtml(footer.text || '')}</div>
             </div>
             <div style="text-align:center; margin-top:12px;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:inline-block;" /></div>
@@ -484,7 +684,7 @@ function buildFooterPreview() {
 function buildEmailFooter() {
         const footer = newsletterState.footer || {};
         return `<tr><td style="padding:18px 24px 8px;">
-                            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#ffffff; border-radius:8px;">
+                            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-radius:8px;">
                                 <tr><td style="padding:12px 16px; font-size:14px; color:#333333; line-height:20px; text-align:center; font-family: Arial, Helvetica, sans-serif;">${escapeHtml(footer.text || '')}</td></tr>
                             </table>
                         </td></tr>
@@ -492,41 +692,31 @@ function buildEmailFooter() {
 }
 
 function getAccentColor(section) {
-    const badge = (section.badge || '').toLowerCase();
-    if (badge.includes('processo')) return '#64c162';
-    if (badge.includes('informativo')) return '#eb6219';
-    if (badge.includes('administrativo')) return '#b870c8';
-    if (badge.includes('campanha')) return '#d98341';
+    const normalizedCategory = normalizeCategoryName(section.badge);
+    if (CATEGORY_STYLES[normalizedCategory] && CATEGORY_STYLES[normalizedCategory].color) {
+        return CATEGORY_STYLES[normalizedCategory].color;
+    }
+
     return '#d98341';
 }
 
 function getCategoryStyle(categoryName) {
     const normalizedCategory = normalizeCategoryName(categoryName);
-    const categoryStyles = {
-        ESPECIAL: {
-            imageSrc: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80BCE67649AC1801764E704025613A',
-            imageWidth: 34,
-            imageHeight: 34,
-            imageStyle: 'display:block;',
-            textStyle: 'font-size:12px; color:#fb9e37; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1;',
-            wrapperStyle: 'width:100%; margin-bottom:18px; text-align:center;',
-            innerStyle: 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'
-        }
-    };
-
-    return categoryStyles[normalizedCategory] || null;
+    return CATEGORY_STYLES[normalizedCategory] || null;
 }
 
 function buildSectionMarkup(section) {
     const accentColor = getAccentColor(section);
     const categoryStyle = getCategoryStyle(section.badge);
     const badge = section.badge ? (categoryStyle
-        ? `<div style="${categoryStyle.wrapperStyle}"><span style="${categoryStyle.innerStyle || 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'}"><img src="${escapeHtml(categoryStyle.imageSrc)}" alt="${escapeHtml(section.badge)}" width="${categoryStyle.imageWidth}" height="${categoryStyle.imageHeight}" style="${categoryStyle.imageStyle}" /><span style="${categoryStyle.textStyle}">${escapeHtml(section.badge)}</span></span></div>`
+        ? (categoryStyle.imageSrc
+            ? `<div style="${categoryStyle.wrapperStyle}"><span style="${categoryStyle.innerStyle || 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'}"><img src="${escapeHtml(categoryStyle.imageSrc)}" alt="${escapeHtml(section.badge)}" width="${categoryStyle.imageWidth}" height="${categoryStyle.imageHeight}" style="${categoryStyle.imageStyle}" /><span style="${categoryStyle.textStyle} color:${categoryStyle.color || accentColor};">${escapeHtml(section.badge)}</span></span></div>`
+            : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${categoryStyle.color || accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${categoryStyle.color || accentColor}; color:${categoryStyle.color || accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
         : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${accentColor}; color:${accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
         : '';
 
     const itemsHtml = (section.items || []).map((item) => {
-        const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:#f28528; text-decoration:underline; text-decoration-color:#f28528; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:#f28528; text-decoration:underline; text-decoration-color:#f28528; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
+        const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
         const itemContent = item.content || '<p>Adicione conteúdo para este assunto.</p>';
         const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
@@ -638,15 +828,8 @@ function buildEmailHtml() {
         <td style="padding:0 24px 24px;" colspan="6">${sectionsHtml}</td>
       </tr>
       <tr>
-        <td style="padding:0 24px;" colspan="6">
-          <table width="100%" border="0" cellspacing="0" cellpadding="0">
-            <tr><td style="border-top:1px solid #e5e7eb; line-height:0; font-size:0;">&nbsp;</td></tr>
-          </table>
-        </td>
-      </tr>
-      <tr>
         <td style="padding:0 24px 24px;" colspan="6">
-          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#ffffff; border-radius:18px;">
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-radius:18px;">
             ${buildEmailFooter()}
           </table>
         </td>

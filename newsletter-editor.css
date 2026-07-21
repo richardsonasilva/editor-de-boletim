@@ -356,6 +356,10 @@ h3 {
     gap: 12px;
 }
 
+.fixed-data {
+    margin-bottom: 16px;
+}
+
 .accordion-item {
     border: 1px solid var(--border);
     border-radius: 18px;
@@ -387,6 +391,23 @@ h3 {
 
 .accordion-toggle:hover {
     background: #eef4ff;
+}
+
+.section-card.category-themed {
+    border-color: var(--category-border);
+}
+
+.section-card.category-themed .accordion-toggle {
+    background: var(--category-soft);
+    border-bottom-color: var(--category-border);
+}
+
+.section-card.category-themed .accordion-toggle:hover {
+    background: var(--category-soft-hover);
+}
+
+.section-card.category-themed .accordion-content {
+    background: var(--category-soft-content);
 }
 
 .accordion-icon {
