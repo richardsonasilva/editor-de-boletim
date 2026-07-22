@@ -357,7 +357,8 @@ function normalizeSectionData(section = {}) {
             content: item.content || '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: item.imageUrl || '',
             linkUrl: item.linkUrl || '',
-            isColumn: Boolean(item.isColumn)
+            isColumn: Boolean(item.isColumn),
+            hideColumnDivider: Boolean(item.hideColumnDivider)
         }));
     } else {
         baseSection.items = [{
@@ -365,7 +366,8 @@ function normalizeSectionData(section = {}) {
             content: section.content || '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: section.imageUrl || '',
             linkUrl: section.linkUrl || '',
-            isColumn: false
+            isColumn: false,
+            hideColumnDivider: false
         }];
     }
 
@@ -738,7 +740,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
                 content: '<p>Digite o conteúdo do assunto aqui...</p>',
                 imageUrl: '',
                 linkUrl: '',
-                isColumn: false
+                isColumn: false,
+                hideColumnDivider: false
             }]
     };
 
@@ -898,7 +901,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             content: '<p>Digite o conteúdo do assunto aqui...</p>',
             imageUrl: '',
             linkUrl: '',
-            isColumn: false
+            isColumn: false,
+            hideColumnDivider: false
         });
         newsletterState.sections[index] = section;
         renderSections([index]);
@@ -927,6 +931,9 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemLinkUrl.className = 'section-field section-item-link-url';
         itemHeader.appendChild(itemLinkUrl);
 
+        const itemLayoutOptions = document.createElement('div');
+        itemLayoutOptions.className = 'item-layout-options';
+
         const itemColumnToggleLabel = document.createElement('label');
         itemColumnToggleLabel.className = 'item-column-toggle';
         const itemColumnToggle = document.createElement('input');
@@ -934,7 +941,18 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemColumnToggle.checked = Boolean(itemData.isColumn);
         itemColumnToggleLabel.appendChild(itemColumnToggle);
         itemColumnToggleLabel.appendChild(document.createTextNode(' Exibir em coluna (metade)'));
-        itemHeader.appendChild(itemColumnToggleLabel);
+        itemLayoutOptions.appendChild(itemColumnToggleLabel);
+
+        const itemHideDividerToggleLabel = document.createElement('label');
+        itemHideDividerToggleLabel.className = 'item-column-toggle';
+        const itemHideDividerToggle = document.createElement('input');
+        itemHideDividerToggle.type = 'checkbox';
+        itemHideDividerToggle.checked = Boolean(itemData.hideColumnDivider);
+        itemHideDividerToggleLabel.appendChild(itemHideDividerToggle);
+        itemHideDividerToggleLabel.appendChild(document.createTextNode(' Sem linha divisoria'));
+        itemLayoutOptions.appendChild(itemHideDividerToggleLabel);
+
+        itemHeader.appendChild(itemLayoutOptions);
 
         const removeItemButton = document.createElement('button');
         removeItemButton.type = 'button';
@@ -1081,7 +1099,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
                 content: itemBody.innerHTML,
                 imageUrl: legacyImageUrl,
                 linkUrl: itemLinkUrl.value,
-                isColumn: itemColumnToggle.checked
+                isColumn: itemColumnToggle.checked,
+                hideColumnDivider: itemHideDividerToggle.checked
             };
             newsletterState.sections[index] = section;
             sectionLabel.textContent = section.badge || `Seção ${index + 1}`;
@@ -1091,6 +1110,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemTitle.addEventListener('input', updateItem);
         itemLinkUrl.addEventListener('input', updateItem);
         itemColumnToggle.addEventListener('change', updateItem);
+        itemHideDividerToggle.addEventListener('change', updateItem);
         itemBody.addEventListener('input', updateItem);
 
         return itemCard;
@@ -1105,7 +1125,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             content: '<p>Digite o conteúdo do assunto aqui...</p>',
             imageUrl: '',
             linkUrl: '',
-            isColumn: false
+            isColumn: false,
+            hideColumnDivider: false
         }];
         newsletterState.sections[index] = currentSection;
         sectionLabel.textContent = currentSection.badge || `Seção ${index + 1}`;
@@ -1252,7 +1273,8 @@ function addSection() {
             content: '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: '',
             linkUrl: '',
-            isColumn: false
+            isColumn: false,
+            hideColumnDivider: false
         }]
     });
     renderSections();
@@ -1332,6 +1354,7 @@ function buildSectionMarkup(section) {
         const currentItem = sectionItems[index];
         const nextItem = sectionItems[index + 1];
         const shouldRenderColumns = Boolean(currentItem && currentItem.isColumn && nextItem && nextItem.isColumn);
+        const hideColumnDivider = Boolean(currentItem && currentItem.hideColumnDivider) || Boolean(nextItem && nextItem.hideColumnDivider);
 
         if (shouldRenderColumns) {
             rows.push(`<tr>
@@ -1339,7 +1362,7 @@ function buildSectionMarkup(section) {
                     <table width="100%" border="0" cellspacing="0" cellpadding="0">
                         <tr>
                             <td valign="top" width="50%" style="padding:0 18px 0 0;">${buildItemInner(currentItem)}</td>
-                            <td valign="top" width="50%" style="padding:0 0 0 18px; border-left:1px solid ${accentColor};">${buildItemInner(nextItem)}</td>
+                            <td valign="top" width="50%" style="padding:0 0 0 18px;${hideColumnDivider ? '' : ` border-left:1px solid ${accentColor};`}">${buildItemInner(nextItem)}</td>
                         </tr>
                     </table>
                 </td>
@@ -1541,7 +1564,8 @@ function saveNewsletter() {
                 content: item.content,
                 imageUrl: item.imageUrl,
                 linkUrl: item.linkUrl,
-                isColumn: Boolean(item.isColumn)
+                isColumn: Boolean(item.isColumn),
+                hideColumnDivider: Boolean(item.hideColumnDivider)
             }))
         })),
         categories: newsletterState.categories || DEFAULT_CATEGORIES,

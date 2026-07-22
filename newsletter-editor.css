@@ -585,6 +585,13 @@ h3 {
     min-width: 180px;
 }
 
+.item-layout-options {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+}
+
 .item-column-toggle {
     display: inline-flex;
     align-items: center;
