@@ -1,12 +1,18 @@
 const firebaseConfig = {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_AUTH_DOMAIN",
-    databaseURL: "YOUR_DATABASE_URL",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_STORAGE_BUCKET",
-    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-    appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyBlqUFExGulDgarfbiRPK4lwyRdjczZuQc",
+  authDomain: "newsletter-editor-431e8.firebaseapp.com",
+  projectId: "newsletter-editor-431e8",
+  storageBucket: "newsletter-editor-431e8.firebasestorage.app",
+  messagingSenderId: "276774125407",
+  appId: "1:276774125407:web:3201a1afca365e6d0040ea"
 };
+
+function isFirebaseConfigured() {
+    return Object.values(firebaseConfig).every((value) => {
+        const text = String(value || '').trim();
+        return text && !text.startsWith('YOUR_');
+    });
+}
 
 const DEFAULT_CATEGORIES = [
     'ESPECIAL',
@@ -290,6 +296,12 @@ const elements = {
 };
 
 function initFirebase() {
+    if (!isFirebaseConfigured()) {
+        console.warn('Firebase não configurado. Preencha firebaseConfig em newsletter-editor.js.');
+        alert('Configure as credenciais do Firebase em newsletter-editor.js antes de usar o salvamento online.');
+        return;
+    }
+
     try {
         firebase.initializeApp(firebaseConfig);
         dbRef = firebase.database().ref('/newsletters');
@@ -1539,6 +1551,11 @@ function escapeHtml(value) {
 }
 
 function saveNewsletter() {
+    if (!dbRef) {
+        alert('Firebase não configurado. Preencha as credenciais em newsletter-editor.js.');
+        return;
+    }
+
     const headerTitle = newsletterState.header.headerText.trim() || 'newsletter';
     const newsletterData = {
         title: headerTitle,
