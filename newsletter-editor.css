@@ -940,6 +940,10 @@ h3 {
     margin-top: 10px;
 }
 
+.stored-newsletters h3 {
+    margin: 0 0 16px;
+}
+
 .editor-actions {
     display: flex;
     flex-wrap: wrap;
