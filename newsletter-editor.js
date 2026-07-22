@@ -295,6 +295,21 @@ const elements = {
     newsletterList: document.getElementById('newsletterList')
 };
 
+function syncHeaderFooterInputsFromState() {
+    const header = newsletterState.header || {};
+    const footer = newsletterState.footer || {};
+
+    if (elements.headerLogoUrl) elements.headerLogoUrl.value = header.logoUrl || '';
+    if (elements.headerLogoLink) elements.headerLogoLink.value = header.logoLink || '';
+    if (elements.headerText) elements.headerText.value = header.headerText || '';
+    if (elements.headerPeriod) elements.headerPeriod.value = header.period || '';
+    if (elements.headerNoticeText) elements.headerNoticeText.value = header.noticeText || '';
+    if (elements.headerNoticeLinkUrl) elements.headerNoticeLinkUrl.value = header.noticeLinkUrl || '';
+    if (elements.headerBannerUrl) elements.headerBannerUrl.value = header.bannerUrl || '';
+    if (elements.footerText) elements.footerText.value = footer.text || '';
+    if (elements.footerLogoUrl) elements.footerLogoUrl.value = footer.logoUrl || '';
+}
+
 function initFirebase() {
     if (!isFirebaseConfigured()) {
         console.warn('Firebase não configurado. Preencha firebaseConfig em newsletter-editor.js.');
@@ -1556,22 +1571,24 @@ function saveNewsletter() {
         return;
     }
 
+    const headerState = newsletterState.header || {};
+    const footerState = newsletterState.footer || {};
     const headerTitle = newsletterState.header.headerText.trim() || 'newsletter';
     const newsletterData = {
         title: headerTitle,
         header: {
-            logoUrl: elements.headerLogoUrl.value.trim(),
-            logoLink: elements.headerLogoLink.value.trim(),
-            headerText: elements.headerText.value.trim(),
-            period: elements.headerPeriod.value.trim(),
-            noticeText: elements.headerNoticeText.value.trim(),
-            noticeLinkUrl: elements.headerNoticeLinkUrl.value.trim(),
-            noticeLinkText: newsletterState.header.noticeLinkText || 'login',
-            bannerUrl: elements.headerBannerUrl ? elements.headerBannerUrl.value.trim() : (newsletterState.header && newsletterState.header.bannerUrl) || ''
+            logoUrl: elements.headerLogoUrl.value.trim() || headerState.logoUrl || '',
+            logoLink: elements.headerLogoLink.value.trim() || headerState.logoLink || '',
+            headerText: elements.headerText.value.trim() || headerState.headerText || '',
+            period: elements.headerPeriod.value.trim() || headerState.period || '',
+            noticeText: elements.headerNoticeText.value.trim() || headerState.noticeText || '',
+            noticeLinkUrl: elements.headerNoticeLinkUrl.value.trim() || headerState.noticeLinkUrl || '',
+            noticeLinkText: headerState.noticeLinkText || 'login',
+            bannerUrl: elements.headerBannerUrl ? (elements.headerBannerUrl.value.trim() || headerState.bannerUrl || '') : (headerState.bannerUrl || '')
         },
         footer: {
-            text: elements.footerText ? elements.footerText.value.trim() : (newsletterState.footer && newsletterState.footer.text) || '',
-            logoUrl: elements.footerLogoUrl ? elements.footerLogoUrl.value.trim() : (newsletterState.footer && newsletterState.footer.logoUrl) || ''
+            text: elements.footerText ? (elements.footerText.value.trim() || footerState.text || '') : (footerState.text || ''),
+            logoUrl: elements.footerLogoUrl ? (elements.footerLogoUrl.value.trim() || footerState.logoUrl || '') : (footerState.logoUrl || '')
         },
         sections: newsletterState.sections.map((section) => ({
             title: section.title,
@@ -1629,12 +1646,44 @@ function renderSavedNewsletters(data) {
     keys.forEach((key) => {
         const newsletter = data[key];
         const item = document.createElement('li');
+        const row = document.createElement('div');
+        row.className = 'newsletter-list-row';
+
         const button = document.createElement('button');
         button.type = 'button';
         const titleText = newsletter.title || (newsletter.header && newsletter.header.headerText) || 'Newsletter sem título';
         button.textContent = `${titleText} (${newsletter.updatedAt ? newsletter.updatedAt.slice(0, 10) : 'sem data'})`;
         button.addEventListener('click', () => loadNewsletter(newsletter));
-        item.appendChild(button);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'newsletter-delete-btn';
+        deleteButton.textContent = 'Excluir';
+        deleteButton.addEventListener('click', () => {
+            const confirmed = window.confirm(`Excluir a newsletter "${titleText}"? Esta ação não pode ser desfeita.`);
+            if (!confirmed) {
+                return;
+            }
+
+            if (!dbRef) {
+                alert('Firebase não configurado.');
+                return;
+            }
+
+            dbRef.child(key).remove()
+                .then(() => {
+                    alert('Newsletter excluída com sucesso.');
+                    loadSavedNewsletters();
+                })
+                .catch((error) => {
+                    console.error('Erro ao excluir newsletter:', error);
+                    alert('Falha ao excluir a newsletter. Verifique o console.');
+                });
+        });
+
+        row.appendChild(button);
+        row.appendChild(deleteButton);
+        item.appendChild(row);
         elements.newsletterList.appendChild(item);
     });
 }
@@ -1657,8 +1706,15 @@ function loadNewsletter(newsletter) {
         newsletterState.categories = newsletter.categories;
         saveCategories();
     }
+
+    setPanelVisibility('sections', true);
     renderSections();
     buildPreview();
+
+    const sectionsPanel = document.querySelector('.panel[data-panel="sections"]');
+    if (sectionsPanel) {
+        sectionsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 }
 
 function clearNewsletter() {
@@ -1812,6 +1868,7 @@ function initEventListeners() {
 function start() {
     initFirebase();
     initEventListeners();
+    syncHeaderFooterInputsFromState();
     renderSections();
     buildPreview();
 }

@@ -920,6 +920,16 @@ h3 {
     gap: 10px;
 }
 
+#newsletterList li {
+    display: block;
+}
+
+.newsletter-list-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+}
+
 #newsletterList button {
     width: 100%;
     text-align: left;
@@ -928,6 +938,20 @@ h3 {
     padding: 12px 14px;
     background: #fff;
     cursor: pointer;
+}
+
+#newsletterList .newsletter-delete-btn {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 12px 14px;
+    border-color: #f1b4b4;
+    background: #fff5f5;
+    color: #b42318;
+    text-align: center;
+}
+
+#newsletterList .newsletter-delete-btn:hover {
+    background: #ffe4e4;
 }
 
 #newsletterList button:hover {
