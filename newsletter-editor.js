@@ -254,6 +254,7 @@ function saveCategories() {
 let dbRef;
 let manualHtmlEdit = false;
 let draggedSectionIndex = null;
+let draggedItemState = null;
 let linkModalState = null;
 let newsletterState = {
     header: {
@@ -442,6 +443,39 @@ function reorderSections(fromIndex, toIndex) {
 
     const expandedIndexes = getExpandedIndexesFromSnapshot(expandedSections);
     renderSections(expandedIndexes);
+    buildPreview();
+}
+
+function reorderSectionItems(sectionIndex, fromItemIndex, toItemIndex, placeAfter = false) {
+    const section = newsletterState.sections[sectionIndex];
+    if (!section || !Array.isArray(section.items)) {
+        return;
+    }
+
+    if (fromItemIndex < 0 || toItemIndex < 0 || fromItemIndex >= section.items.length || toItemIndex >= section.items.length) {
+        return;
+    }
+
+    const movedItems = [...section.items];
+    const [movedItem] = movedItems.splice(fromItemIndex, 1);
+
+    let insertIndex = toItemIndex + (placeAfter ? 1 : 0);
+    if (fromItemIndex < insertIndex) {
+        insertIndex -= 1;
+    }
+
+    if (insertIndex === fromItemIndex) {
+        return;
+    }
+
+    movedItems.splice(insertIndex, 0, movedItem);
+
+    newsletterState.sections[sectionIndex] = {
+        ...section,
+        items: movedItems
+    };
+
+    renderSections([sectionIndex]);
     buildPreview();
 }
 
@@ -940,9 +974,66 @@ function createSection(index, sectionData = {}, isExpanded = false) {
     function createItemRow(itemIndex, itemData) {
         const itemCard = document.createElement('div');
         itemCard.className = 'section-item-card';
+        itemCard.dataset.itemIndex = String(itemIndex);
+
+        itemCard.addEventListener('dragover', (event) => {
+            if (!draggedItemState || draggedItemState.sectionIndex !== index || draggedItemState.itemIndex === itemIndex) {
+                return;
+            }
+
+            event.preventDefault();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+
+            const rect = itemCard.getBoundingClientRect();
+            const shouldPlaceAfter = event.clientY > rect.top + rect.height / 2;
+            itemCard.classList.toggle('drop-before', !shouldPlaceAfter);
+            itemCard.classList.toggle('drop-after', shouldPlaceAfter);
+        });
+
+        itemCard.addEventListener('dragleave', () => {
+            itemCard.classList.remove('drop-before', 'drop-after');
+        });
+
+        itemCard.addEventListener('drop', (event) => {
+            if (!draggedItemState || draggedItemState.sectionIndex !== index || draggedItemState.itemIndex === itemIndex) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const rect = itemCard.getBoundingClientRect();
+            const shouldPlaceAfter = event.clientY > rect.top + rect.height / 2;
+            reorderSectionItems(index, draggedItemState.itemIndex, itemIndex, shouldPlaceAfter);
+        });
 
         const itemHeader = document.createElement('div');
         itemHeader.className = 'section-item-header';
+
+        const dragItemHandle = document.createElement('button');
+        dragItemHandle.type = 'button';
+        dragItemHandle.textContent = 'Arrastar';
+        dragItemHandle.className = 'drag-item-handle';
+        dragItemHandle.draggable = true;
+        dragItemHandle.title = 'Arraste para reordenar o assunto';
+        dragItemHandle.addEventListener('dragstart', (event) => {
+            draggedItemState = { sectionIndex: index, itemIndex };
+            itemCard.classList.add('dragging');
+
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', `${index}:${itemIndex}`);
+            }
+        });
+        dragItemHandle.addEventListener('dragend', () => {
+            draggedItemState = null;
+            itemCard.classList.remove('dragging');
+            itemsContainer.querySelectorAll('.section-item-card').forEach((card) => {
+                card.classList.remove('drop-before', 'drop-after');
+            });
+        });
+        itemHeader.appendChild(dragItemHandle);
 
         const itemTitle = document.createElement('input');
         itemTitle.type = 'text';
