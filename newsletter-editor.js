@@ -256,6 +256,7 @@ let manualHtmlEdit = false;
 let draggedSectionIndex = null;
 let draggedItemState = null;
 let linkModalState = null;
+let confirmModalState = null;
 let newsletterState = {
     header: {
         logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510',
@@ -487,6 +488,127 @@ function closeLinkModal() {
         linkModalState.overlay.remove();
     }
     linkModalState = null;
+}
+
+function closeConfirmModal(confirmed = false) {
+    if (!confirmModalState) {
+        return;
+    }
+
+    const { overlay, onKeyDown, resolve } = confirmModalState;
+    document.removeEventListener('keydown', onKeyDown);
+    if (overlay) {
+        overlay.remove();
+    }
+
+    confirmModalState = null;
+    resolve(Boolean(confirmed));
+}
+
+function openConfirmModal({
+    title = 'Confirmar ação',
+    message = 'Deseja continuar?',
+    confirmText = 'Confirmar',
+    cancelText = 'Cancelar',
+    showCancel = true
+} = {}) {
+    if (confirmModalState) {
+        closeConfirmModal(false);
+    }
+
+    return new Promise((resolve) => {
+        const overlay = document.createElement('div');
+        overlay.className = 'link-modal-overlay';
+
+        const modal = document.createElement('div');
+        modal.className = 'link-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', title);
+
+        const header = document.createElement('div');
+        header.className = 'link-modal-header';
+        header.innerHTML = `<strong>${escapeHtml(title)}</strong>`;
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'link-modal-close';
+        closeBtn.textContent = 'x';
+        closeBtn.setAttribute('aria-label', 'Fechar confirmação');
+        closeBtn.addEventListener('click', () => closeConfirmModal(false));
+        header.appendChild(closeBtn);
+        modal.appendChild(header);
+
+        const body = document.createElement('div');
+        body.className = 'link-modal-body';
+
+        const text = document.createElement('p');
+        text.style.margin = '0';
+        text.style.color = '#334155';
+        text.style.lineHeight = '1.5';
+        text.textContent = message;
+        body.appendChild(text);
+        modal.appendChild(body);
+
+        const footer = document.createElement('div');
+        footer.className = 'link-modal-footer';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'secondary';
+        cancelBtn.textContent = cancelText;
+        cancelBtn.addEventListener('click', () => closeConfirmModal(false));
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'primary';
+        confirmBtn.textContent = confirmText;
+        confirmBtn.addEventListener('click', () => closeConfirmModal(true));
+
+        if (showCancel) {
+            footer.appendChild(cancelBtn);
+        }
+        footer.appendChild(confirmBtn);
+        modal.appendChild(footer);
+
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) {
+                closeConfirmModal(false);
+            }
+        });
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                closeConfirmModal(false);
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+
+        confirmModalState = {
+            overlay,
+            onKeyDown,
+            resolve
+        };
+
+        confirmBtn.focus();
+    });
+}
+
+function openInfoModal({
+    title = 'Informação',
+    message = '',
+    buttonText = 'OK'
+} = {}) {
+    return openConfirmModal({
+        title,
+        message,
+        confirmText: buttonText,
+        showCancel: false
+    });
 }
 
 function applyLinkFromModal() {
@@ -1699,9 +1821,40 @@ function saveNewsletter() {
 
     const rawKey = newsletterData.title || 'newsletter';
     const newsletterKey = rawKey.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    dbRef.child(newsletterKey).set(newsletterData)
-        .then(() => {
-            alert('Newsletter salva com sucesso.');
+    const newsletterRef = dbRef.child(newsletterKey);
+
+    newsletterRef.once('value')
+        .then((snapshot) => {
+            if (snapshot.exists()) {
+                const existingData = snapshot.val() || {};
+                const existingTitle = existingData.title || rawKey;
+
+                return openConfirmModal({
+                    title: 'Sobrescrever newsletter',
+                    message: `Já existe uma newsletter com o nome "${existingTitle}". Deseja sobrescrever?`,
+                    confirmText: 'Sobrescrever',
+                    cancelText: 'Cancelar'
+                }).then((shouldOverwrite) => {
+                    if (!shouldOverwrite) {
+                        return { saved: false };
+                    }
+
+                    return newsletterRef.set(newsletterData).then(() => ({ saved: true }));
+                });
+            }
+
+            return newsletterRef.set(newsletterData).then(() => ({ saved: true }));
+        })
+        .then((saveResult) => {
+            if (!saveResult || !saveResult.saved) {
+                return;
+            }
+
+            openInfoModal({
+                title: 'Newsletter salva com sucesso',
+                message: 'A newsletter foi salva e já está disponível na lista de newsletters salvas.',
+                buttonText: 'Fechar'
+            });
             loadSavedNewsletters();
         })
         .catch((error) => {
@@ -1751,25 +1904,43 @@ function renderSavedNewsletters(data) {
         deleteButton.className = 'newsletter-delete-btn';
         deleteButton.textContent = 'Excluir';
         deleteButton.addEventListener('click', () => {
-            const confirmed = window.confirm(`Excluir a newsletter "${titleText}"? Esta ação não pode ser desfeita.`);
-            if (!confirmed) {
-                return;
-            }
+            openConfirmModal({
+                title: 'Excluir newsletter',
+                message: `Excluir a newsletter "${titleText}"? Esta ação não pode ser desfeita.`,
+                confirmText: 'Excluir',
+                cancelText: 'Cancelar'
+            }).then((confirmed) => {
+                if (!confirmed) {
+                    return;
+                }
 
-            if (!dbRef) {
-                alert('Firebase não configurado.');
-                return;
-            }
+                if (!dbRef) {
+                    openInfoModal({
+                        title: 'Firebase não configurado',
+                        message: 'Não foi possível excluir porque o Firebase não está configurado.',
+                        buttonText: 'Fechar'
+                    });
+                    return;
+                }
 
-            dbRef.child(key).remove()
-                .then(() => {
-                    alert('Newsletter excluída com sucesso.');
-                    loadSavedNewsletters();
-                })
-                .catch((error) => {
-                    console.error('Erro ao excluir newsletter:', error);
-                    alert('Falha ao excluir a newsletter. Verifique o console.');
-                });
+                dbRef.child(key).remove()
+                    .then(() => {
+                        openInfoModal({
+                            title: 'Newsletter excluída com sucesso',
+                            message: 'A newsletter foi removida da lista de newsletters salvas.',
+                            buttonText: 'Fechar'
+                        });
+                        loadSavedNewsletters();
+                    })
+                    .catch((error) => {
+                        console.error('Erro ao excluir newsletter:', error);
+                        openInfoModal({
+                            title: 'Falha ao excluir newsletter',
+                            message: 'Não foi possível excluir a newsletter. Verifique o console para mais detalhes.',
+                            buttonText: 'Fechar'
+                        });
+                    });
+            });
         });
 
         row.appendChild(button);
