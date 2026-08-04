@@ -835,6 +835,10 @@ function clamp(value, min, max) {
 
 function getToolbarIconMarkup(command) {
     switch (command) {
+        case 'FS_MINUS':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18 8.2 6l4.7 12"/><path d="M5.2 13h5.9"/><path d="M14.5 12h6"/></svg>';
+        case 'FS_PLUS':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18 8.2 6l4.7 12"/><path d="M5.2 13h5.9"/><path d="M17.5 9v6"/><path d="M14.5 12h6"/></svg>';
         case 'OL':
             return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 6h2"/><path d="M4 12h2"/><path d="M4 18h2"/></svg>';
         case 'UL':
@@ -1410,6 +1414,8 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             { label: 'B', title: 'Negrito', command: 'B' },
             { label: 'I', title: 'Italico', command: 'I' },
             { label: 'U', title: 'Sublinhado', command: 'U' },
+            { label: 'A-', title: 'Diminuir fonte', command: 'FS_MINUS' },
+            { label: 'A+', title: 'Aumentar fonte', command: 'FS_PLUS' },
             { label: '1.', title: 'Lista numerada', command: 'OL' },
             { label: '•', title: 'Lista sem numeros', command: 'UL' },
             { label: 'E', title: 'Alinhar a esquerda', command: 'AL' },
@@ -1439,6 +1445,11 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             } else {
                 button.textContent = label;
             }
+
+            // Keep text selection in the editor when toolbar buttons are clicked.
+            button.addEventListener('mousedown', (event) => {
+                event.preventDefault();
+            });
 
             button.addEventListener('click', () => {
                 applyFormat(itemBody, command);
@@ -1615,6 +1626,12 @@ function applyFormat(sectionBody, command) {
         case 'U':
             document.execCommand('underline');
             break;
+        case 'FS_MINUS':
+            changeSelectedTextFontSize(sectionBody, -2);
+            break;
+        case 'FS_PLUS':
+            changeSelectedTextFontSize(sectionBody, 2);
+            break;
         case 'OL':
             document.execCommand('insertOrderedList');
             break;
@@ -1634,6 +1651,217 @@ function applyFormat(sectionBody, command) {
             document.execCommand('justifyFull');
             break;
     }
+}
+
+function getSelectionRangeInside(sectionBody) {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+        return null;
+    }
+
+    const range = selection.getRangeAt(0);
+    if (!sectionBody.contains(range.commonAncestorContainer)) {
+        return null;
+    }
+
+    return range;
+}
+
+function getCurrentSelectionFontSize(sectionBody, range) {
+    const selectionNode = range.startContainer.nodeType === Node.TEXT_NODE
+        ? range.startContainer.parentElement
+        : range.startContainer;
+
+    const baseElement = selectionNode && selectionNode.nodeType === Node.ELEMENT_NODE
+        ? selectionNode
+        : sectionBody;
+
+    const computed = window.getComputedStyle(baseElement);
+    const parsed = Number.parseFloat(computed.fontSize || '16');
+    return Number.isFinite(parsed) ? parsed : 16;
+}
+
+function findClosestFontSizeSpan(node, sectionBody) {
+    let current = node && node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    while (current && current !== sectionBody) {
+        if (current.nodeType === Node.ELEMENT_NODE
+            && current.tagName === 'SPAN'
+            && current.style
+            && current.style.fontSize) {
+            return current;
+        }
+        current = current.parentElement;
+    }
+    return null;
+}
+
+function hasMeaningfulAttributes(element) {
+    if (!element || !element.attributes) {
+        return false;
+    }
+
+    return Array.from(element.attributes).some((attribute) => {
+        if (attribute.name !== 'style') {
+            return true;
+        }
+
+        return Boolean((attribute.value || '').trim());
+    });
+}
+
+function isEmptyFormattingSpan(span) {
+    if (!span || span.tagName !== 'SPAN') {
+        return false;
+    }
+
+    const text = (span.textContent || '').replace(/\u200B/g, '').trim();
+    if (text) {
+        return false;
+    }
+
+    return !span.querySelector('img,br,.editor-image-block');
+}
+
+function cleanupFontSizeSpans(sectionBody) {
+    let updated = true;
+    while (updated) {
+        updated = false;
+
+        sectionBody.querySelectorAll('span[style*="font-size"]').forEach((span) => {
+            if (!span.isConnected) {
+                return;
+            }
+
+            const parent = span.parentElement;
+            if (!parent || parent.tagName !== 'SPAN') {
+                return;
+            }
+
+            const parentFontSize = parent.style ? parent.style.fontSize : '';
+            const spanFontSize = span.style ? span.style.fontSize : '';
+
+            if (!parentFontSize || !spanFontSize || parentFontSize !== spanFontSize) {
+                return;
+            }
+
+            span.style.removeProperty('font-size');
+            if (!hasMeaningfulAttributes(span)) {
+                while (span.firstChild) {
+                    parent.insertBefore(span.firstChild, span);
+                }
+                span.remove();
+            }
+
+            updated = true;
+        });
+    }
+
+    sectionBody.querySelectorAll('span').forEach((span) => {
+        if (!span.isConnected) {
+            return;
+        }
+
+        if (isEmptyFormattingSpan(span)) {
+            span.remove();
+            return;
+        }
+
+        if (!hasMeaningfulAttributes(span)) {
+            while (span.firstChild) {
+                span.parentNode.insertBefore(span.firstChild, span);
+            }
+            span.remove();
+        }
+    });
+}
+
+function changeSelectedTextFontSize(sectionBody, deltaPx) {
+    const range = getSelectionRangeInside(sectionBody);
+    if (!range) {
+        alert('Selecione um texto para alterar o tamanho da fonte.');
+        return false;
+    }
+
+    const startSpan = findClosestFontSizeSpan(range.startContainer, sectionBody);
+    const endSpan = findClosestFontSizeSpan(range.endContainer, sectionBody);
+
+    if (startSpan && endSpan && startSpan === endSpan) {
+        const current = Number.parseFloat(window.getComputedStyle(startSpan).fontSize || '16');
+        const next = clamp(Math.round((Number.isFinite(current) ? current : 16) + deltaPx), 10, 42);
+        startSpan.style.fontSize = `${next}px`;
+        cleanupFontSizeSpans(sectionBody);
+
+        const selection = window.getSelection();
+        const newRange = document.createRange();
+        newRange.selectNodeContents(startSpan);
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+        return true;
+    }
+
+    const currentSize = getCurrentSelectionFontSize(sectionBody, range);
+    const nextSize = clamp(Math.round(currentSize + deltaPx), 10, 42);
+
+    const selectedContent = range.extractContents();
+    const wrapper = document.createElement('span');
+    wrapper.style.fontSize = `${nextSize}px`;
+    wrapper.appendChild(selectedContent);
+
+    wrapper.querySelectorAll('span[style*="font-size"]').forEach((nested) => {
+        nested.style.removeProperty('font-size');
+        if (!hasMeaningfulAttributes(nested)) {
+            while (nested.firstChild) {
+                nested.parentNode.insertBefore(nested.firstChild, nested);
+            }
+            nested.remove();
+        }
+    });
+
+    range.insertNode(wrapper);
+    cleanupFontSizeSpans(sectionBody);
+
+    const selection = window.getSelection();
+    const newRange = document.createRange();
+    newRange.selectNodeContents(wrapper);
+    selection.removeAllRanges();
+    selection.addRange(newRange);
+
+    return true;
+}
+
+function normalizeEditorFontTags(sectionBody) {
+    const sizeToPx = {
+        1: 10,
+        2: 13,
+        3: 16,
+        4: 18,
+        5: 24,
+        6: 32,
+        7: 48
+    };
+
+    sectionBody.querySelectorAll('font').forEach((fontElement) => {
+        const span = document.createElement('span');
+        const fontSize = Number(fontElement.getAttribute('size'));
+        const fontColor = fontElement.getAttribute('color');
+        const fontFace = fontElement.getAttribute('face');
+
+        if (sizeToPx[fontSize]) {
+            span.style.fontSize = `${sizeToPx[fontSize]}px`;
+        }
+        if (fontColor) {
+            span.style.color = fontColor;
+        }
+        if (fontFace) {
+            span.style.fontFamily = fontFace;
+        }
+
+        while (fontElement.firstChild) {
+            span.appendChild(fontElement.firstChild);
+        }
+
+        fontElement.replaceWith(span);
+    });
 }
 
 function insertImageFromUrl(sectionBody) {
