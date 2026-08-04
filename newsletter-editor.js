@@ -918,6 +918,150 @@ function resizeSelectedImage(sectionBody, deltaPercent) {
     return true;
 }
 
+function sanitizePastedHtml(rawHtml) {
+    const sourceHtml = String(rawHtml || '');
+    if (!sourceHtml.trim()) {
+        return '';
+    }
+
+    let sanitizedInput = sourceHtml
+        .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
+        .replace(/<\/?(?:xml|w:[^>\s/]+|o:[^>\s/]+|m:[^>\s/]+|v:[^>\s/]+|st1:[^>\s/]+)[^>]*>/gi, '');
+
+    const container = document.createElement('div');
+    container.innerHTML = sanitizedInput;
+
+    const allowedTags = new Set(['P', 'BR', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'U', 'A', 'IMG', 'DIV', 'SPAN']);
+    const removableTags = new Set(['STYLE', 'SCRIPT', 'META', 'LINK', 'XML', 'IFRAME', 'OBJECT']);
+
+    const commentsToRemove = [];
+    const commentWalker = document.createTreeWalker(container, NodeFilter.SHOW_COMMENT);
+    while (commentWalker.nextNode()) {
+        commentsToRemove.push(commentWalker.currentNode);
+    }
+    commentsToRemove.forEach((commentNode) => commentNode.remove());
+
+    const elements = Array.from(container.querySelectorAll('*'));
+    elements.forEach((element) => {
+        const tagName = element.tagName;
+
+        if (removableTags.has(tagName)) {
+            element.remove();
+            return;
+        }
+
+        if (!allowedTags.has(tagName)) {
+            const parent = element.parentNode;
+            if (!parent) {
+                return;
+            }
+
+            while (element.firstChild) {
+                parent.insertBefore(element.firstChild, element);
+            }
+            parent.removeChild(element);
+            return;
+        }
+
+        Array.from(element.attributes).forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            const value = attr.value || '';
+
+            const isEventHandler = name.startsWith('on');
+            const isOfficeAttr = name.startsWith('mso-') || name.startsWith('xmlns') || name.includes(':');
+            const isVisualNoise = ['class', 'style', 'lang', 'align', 'valign'].includes(name);
+
+            if (isEventHandler || isOfficeAttr || isVisualNoise) {
+                element.removeAttribute(attr.name);
+                return;
+            }
+
+            if (tagName === 'A' && name === 'href') {
+                const href = value.trim();
+                const isSafeHref = /^(https?:|mailto:|tel:|#)/i.test(href);
+                if (!isSafeHref) {
+                    element.removeAttribute('href');
+                }
+                return;
+            }
+
+            if (tagName === 'IMG' && name === 'src') {
+                const src = value.trim();
+                const isSafeSrc = /^(https?:|data:image\/)/i.test(src);
+                if (!isSafeSrc) {
+                    element.remove();
+                }
+                return;
+            }
+
+            const allowedAttrs = {
+                A: new Set(['href', 'target', 'rel', 'title']),
+                IMG: new Set(['src', 'alt', 'title'])
+            };
+
+            if (!allowedAttrs[tagName] || !allowedAttrs[tagName].has(name)) {
+                element.removeAttribute(attr.name);
+            }
+        });
+    });
+
+    return container.innerHTML.trim();
+}
+
+function insertHtmlAtCursor(html) {
+    const safeHtml = String(html || '');
+    if (!safeHtml) {
+        return;
+    }
+
+    if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+        document.execCommand('insertHTML', false, safeHtml);
+        return;
+    }
+
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+        return;
+    }
+
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+
+    const temp = document.createElement('div');
+    temp.innerHTML = safeHtml;
+    const fragment = document.createDocumentFragment();
+    let node;
+    while ((node = temp.firstChild)) {
+        fragment.appendChild(node);
+    }
+
+    range.insertNode(fragment);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+}
+
+function handleEditorPaste(event, sectionBody, onContentChange) {
+    const clipboardData = event.clipboardData || window.clipboardData;
+    if (!clipboardData) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const pastedHtml = clipboardData.getData('text/html');
+    const pastedText = clipboardData.getData('text/plain');
+
+    let outputHtml = sanitizePastedHtml(pastedHtml);
+    if (!outputHtml) {
+        outputHtml = escapeHtml(String(pastedText || '')).replace(/\n/g, '<br>');
+    }
+
+    insertHtmlAtCursor(outputHtml);
+    ensureEditorImageBehaviors(sectionBody, onContentChange);
+    onContentChange();
+}
+
 function ensureEditorImageBehaviors(sectionBody, onContentChange) {
     sectionBody.querySelectorAll('img').forEach((image) => {
         if (image.closest('.editor-image-block')) {
@@ -930,25 +1074,34 @@ function ensureEditorImageBehaviors(sectionBody, onContentChange) {
     });
 
     sectionBody.querySelectorAll('.editor-image-block').forEach((imageBlock) => {
+        if (imageBlock.dataset.behaviorBound === 'true') {
+            return;
+        }
+
         imageBlock.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
             selectImageBlock(sectionBody, imageBlock);
         });
+        imageBlock.dataset.behaviorBound = 'true';
     });
 
-    sectionBody.addEventListener('click', (event) => {
-        if (!event.target.closest('.editor-image-block')) {
-            clearSelectedImage(sectionBody);
-        }
-    });
+    if (sectionBody.dataset.imageHandlersBound !== 'true') {
+        sectionBody.addEventListener('click', (event) => {
+            if (!event.target.closest('.editor-image-block')) {
+                clearSelectedImage(sectionBody);
+            }
+        });
 
-    // Sync after manual resize using the native CSS resize handle.
-    sectionBody.addEventListener('mouseup', () => {
-        if (sectionBody.isConnected) {
-            onContentChange();
-        }
-    });
+        // Sync after manual resize using the native CSS resize handle.
+        sectionBody.addEventListener('mouseup', () => {
+            if (sectionBody.isConnected) {
+                onContentChange();
+            }
+        });
+
+        sectionBody.dataset.imageHandlersBound = 'true';
+    }
 }
 
 function createSection(index, sectionData = {}, isExpanded = false) {
@@ -1413,6 +1566,10 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemHideDividerToggle.addEventListener('change', updateItem);
         itemBody.addEventListener('focus', clearDefaultEditorPlaceholder);
         itemBody.addEventListener('click', clearDefaultEditorPlaceholder);
+        itemBody.addEventListener('paste', (event) => {
+            clearDefaultEditorPlaceholder();
+            handleEditorPaste(event, itemBody, updateItem);
+        });
         itemBody.addEventListener('input', updateItem);
 
         return itemCard;
