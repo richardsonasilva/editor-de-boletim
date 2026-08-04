@@ -621,6 +621,32 @@ function openInfoModal({
     });
 }
 
+function findAnchorForRange(editorBody, range) {
+    if (!range) {
+        return null;
+    }
+
+    const startNode = range.startContainer.nodeType === Node.TEXT_NODE
+        ? range.startContainer.parentElement
+        : range.startContainer;
+    const endNode = range.endContainer.nodeType === Node.TEXT_NODE
+        ? range.endContainer.parentElement
+        : range.endContainer;
+
+    const startAnchor = startNode && startNode.closest ? startNode.closest('a') : null;
+    const endAnchor = endNode && endNode.closest ? endNode.closest('a') : null;
+
+    if (startAnchor && editorBody.contains(startAnchor)) {
+        return startAnchor;
+    }
+
+    if (endAnchor && editorBody.contains(endAnchor)) {
+        return endAnchor;
+    }
+
+    return null;
+}
+
 function applyLinkFromModal() {
     if (!linkModalState) {
         return;
@@ -632,7 +658,7 @@ function applyLinkFromModal() {
         onContentChange,
         displayTextInput,
         linkTypeSelect,
-        protocolSelect,
+        selectedAnchor,
         urlInput
     } = linkModalState;
 
@@ -645,18 +671,6 @@ function applyLinkFromModal() {
         return;
     }
 
-    if (!rawUrl) {
-        alert('Informe a URL do link.');
-        return;
-    }
-
-    let href = rawUrl;
-    if (selectedType === 'email') {
-        href = rawUrl.startsWith('mailto:') ? rawUrl : `mailto:${rawUrl}`;
-    } else if (!/^https?:\/\//i.test(rawUrl)) {
-        href = `${protocolSelect.value}${rawUrl}`;
-    }
-
     editorBody.focus();
 
     const selection = window.getSelection();
@@ -667,6 +681,36 @@ function applyLinkFromModal() {
 
     selection.removeAllRanges();
     selection.addRange(range);
+
+    if (!rawUrl) {
+        if (selectedAnchor && editorBody.contains(selectedAnchor)) {
+            const textNode = document.createTextNode(displayText);
+            selectedAnchor.replaceWith(textNode);
+
+            const caretRange = document.createRange();
+            caretRange.setStartAfter(textNode);
+            caretRange.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(caretRange);
+
+            if (typeof onContentChange === 'function') {
+                onContentChange();
+            }
+            closeLinkModal();
+            return;
+        }
+
+        alert('Informe a URL do link.');
+        return;
+    }
+
+    let href = rawUrl;
+    if (selectedType === 'email') {
+        href = rawUrl.startsWith('mailto:') ? rawUrl : `mailto:${rawUrl}`;
+    } else if (!/^https?:\/\//i.test(rawUrl)) {
+        alert('Informe a URL completa com http:// ou https://.');
+        return;
+    }
 
     const anchor = document.createElement('a');
     anchor.href = href;
@@ -703,6 +747,8 @@ function openLinkModal(editorBody, onContentChange) {
         return;
     }
 
+    const selectedAnchor = findAnchorForRange(editorBody, selectedRange);
+
     closeLinkModal();
 
     const overlay = document.createElement('div');
@@ -730,41 +776,42 @@ function openLinkModal(editorBody, onContentChange) {
     displayTextLabel.textContent = 'Exibir Texto';
     const displayTextInput = document.createElement('input');
     displayTextInput.type = 'text';
-    displayTextInput.value = selection.toString().trim();
+    displayTextInput.value = selectedAnchor
+        ? (selectedAnchor.textContent || '').trim()
+        : selection.toString().trim();
 
     const linkTypeLabel = document.createElement('label');
     linkTypeLabel.textContent = 'Tipo de hiperlink';
     const linkTypeSelect = document.createElement('select');
     linkTypeSelect.innerHTML = '<option value="url">URL</option><option value="email">E-mail</option>';
 
-    const row = document.createElement('div');
-    row.className = 'link-modal-row';
-
-    const protocolWrap = document.createElement('div');
-    const protocolLabel = document.createElement('label');
-    protocolLabel.textContent = 'Protocolo';
-    const protocolSelect = document.createElement('select');
-    protocolSelect.innerHTML = '<option value="http://">http://</option><option value="https://" selected>https://</option>';
-    protocolWrap.appendChild(protocolLabel);
-    protocolWrap.appendChild(protocolSelect);
-
     const urlWrap = document.createElement('div');
     const urlLabel = document.createElement('label');
     urlLabel.textContent = 'URL';
     const urlInput = document.createElement('input');
     urlInput.type = 'text';
-    urlInput.placeholder = 'www.exemplo.com.br';
+    urlInput.placeholder = 'https://www.exemplo.com.br';
+
+    if (selectedAnchor) {
+        const href = (selectedAnchor.getAttribute('href') || '').trim();
+        if (href.toLowerCase().startsWith('mailto:')) {
+            linkTypeSelect.value = 'email';
+            urlInput.value = href.slice(7);
+            urlInput.placeholder = 'nome@dominio.com';
+        } else {
+            linkTypeSelect.value = 'url';
+            urlInput.value = href;
+        }
+    }
+
     urlWrap.appendChild(urlLabel);
     urlWrap.appendChild(urlInput);
-
-    row.appendChild(protocolWrap);
-    row.appendChild(urlWrap);
 
     body.appendChild(displayTextLabel);
     body.appendChild(displayTextInput);
     body.appendChild(linkTypeLabel);
     body.appendChild(linkTypeSelect);
-    body.appendChild(row);
+    body.appendChild(urlWrap);
     modal.appendChild(body);
 
     const footer = document.createElement('div');
@@ -804,12 +851,10 @@ function openLinkModal(editorBody, onContentChange) {
 
     linkTypeSelect.addEventListener('change', () => {
         const isEmail = linkTypeSelect.value === 'email';
-        protocolSelect.disabled = isEmail;
         if (isEmail) {
-            protocolSelect.value = 'https://';
             urlInput.placeholder = 'nome@dominio.com';
         } else {
-            urlInput.placeholder = 'www.exemplo.com.br';
+            urlInput.placeholder = 'https://www.exemplo.com.br';
         }
     });
 
@@ -820,7 +865,7 @@ function openLinkModal(editorBody, onContentChange) {
         onContentChange,
         displayTextInput,
         linkTypeSelect,
-        protocolSelect,
+        selectedAnchor,
         urlInput,
         onKeyDown
     };
@@ -2025,6 +2070,20 @@ function getCategoryStyle(categoryName) {
     return CATEGORY_STYLES[normalizedCategory] || null;
 }
 
+function applyAccentColorToContentLinks(rawHtml, accentColor) {
+    const container = document.createElement('div');
+    container.innerHTML = rawHtml || '';
+
+    container.querySelectorAll('a').forEach((anchor) => {
+        anchor.style.color = accentColor;
+        anchor.style.textDecoration = 'underline';
+        anchor.style.textDecorationColor = accentColor;
+        anchor.style.textDecorationThickness = '2px';
+    });
+
+    return container.innerHTML;
+}
+
 function buildSectionMarkup(section) {
     const accentColor = getAccentColor(section);
     const categoryStyle = getCategoryStyle(section.badge);
@@ -2037,7 +2096,8 @@ function buildSectionMarkup(section) {
 
     function buildItemInner(item) {
         const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
-        const itemContent = prepareEditorContentForOutput(item.content || '<p>Adicione conteúdo para este assunto.</p>');
+        const rawItemContent = prepareEditorContentForOutput(item.content || '<p>Adicione conteúdo para este assunto.</p>');
+        const itemContent = applyAccentColorToContentLinks(rawItemContent, accentColor);
         const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
         return `<div style="padding:18px 0; font-family:Arial,Helvetica,sans-serif;">
