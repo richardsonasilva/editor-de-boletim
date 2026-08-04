@@ -294,8 +294,18 @@ const elements = {
     refreshPreviewBtn: document.getElementById('refreshPreviewBtn'),
     previewArea: document.getElementById('previewArea'),
     generatedHtml: document.getElementById('generatedHtml'),
-    newsletterList: document.getElementById('newsletterList')
+    newsletterList: document.getElementById('newsletterList'),
+    backToTopBtn: document.getElementById('backToTopBtn')
 };
+
+function updateBackToTopVisibility() {
+    if (!elements.backToTopBtn) {
+        return;
+    }
+
+    const shouldShow = window.scrollY > Math.max(220, window.innerHeight * 0.45);
+    elements.backToTopBtn.classList.toggle('is-visible', shouldShow);
+}
 
 function syncHeaderFooterInputsFromState() {
     const header = newsletterState.header || {};
@@ -2179,6 +2189,19 @@ function initEventListeners() {
             previewFromHtml(elements.generatedHtml.value);
         }
     });
+
+    if (elements.backToTopBtn) {
+        elements.backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+    }
+
+    window.addEventListener('scroll', updateBackToTopVisibility, { passive: true });
+    window.addEventListener('resize', updateBackToTopVisibility);
+    updateBackToTopVisibility();
 
     document.addEventListener('click', (event) => {
         const toggle = event.target.closest('.accordion-toggle');
