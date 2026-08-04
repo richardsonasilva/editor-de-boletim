@@ -823,6 +823,25 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+function getToolbarIconMarkup(command) {
+    switch (command) {
+        case 'OL':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 6h2"/><path d="M4 12h2"/><path d="M4 18h2"/></svg>';
+        case 'UL':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><circle cx="5" cy="6" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="18" r="1.2"/></svg>';
+        case 'AL':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 10h11"/><path d="M4 14h16"/><path d="M4 18h11"/></svg>';
+        case 'AC':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M7 10h10"/><path d="M4 14h16"/><path d="M7 18h10"/></svg>';
+        case 'AR':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M9 10h11"/><path d="M4 14h16"/><path d="M9 18h11"/></svg>';
+        case 'AJ':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 10h16"/><path d="M4 14h16"/><path d="M4 18h16"/></svg>';
+        default:
+            return null;
+    }
+}
+
 function isDefaultEditorPlaceholderContent(rawHtml) {
     const container = document.createElement('div');
     container.innerHTML = rawHtml || '';
@@ -1229,7 +1248,11 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             { label: 'I', title: 'Italico', command: 'I' },
             { label: 'U', title: 'Sublinhado', command: 'U' },
             { label: '1.', title: 'Lista numerada', command: 'OL' },
-            { label: '•', title: 'Lista sem numeros', command: 'UL' }
+            { label: '•', title: 'Lista sem numeros', command: 'UL' },
+            { label: 'E', title: 'Alinhar a esquerda', command: 'AL' },
+            { label: 'C', title: 'Centralizar', command: 'AC' },
+            { label: 'D', title: 'Alinhar a direita', command: 'AR' },
+            { label: 'J', title: 'Justificar', command: 'AJ' }
         ];
 
         const itemBody = document.createElement('div');
@@ -1243,8 +1266,17 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         toolbarButtons.forEach(({ label, title, command }) => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = label;
             button.title = title;
+            button.setAttribute('aria-label', title);
+
+            const iconMarkup = getToolbarIconMarkup(command);
+            if (iconMarkup) {
+                button.classList.add('toolbar-icon-button');
+                button.innerHTML = iconMarkup;
+            } else {
+                button.textContent = label;
+            }
+
             button.addEventListener('click', () => {
                 applyFormat(itemBody, command);
                 updateItem();
@@ -1421,6 +1453,18 @@ function applyFormat(sectionBody, command) {
             break;
         case 'UL':
             document.execCommand('insertUnorderedList');
+            break;
+        case 'AL':
+            document.execCommand('justifyLeft');
+            break;
+        case 'AC':
+            document.execCommand('justifyCenter');
+            break;
+        case 'AR':
+            document.execCommand('justifyRight');
+            break;
+        case 'AJ':
+            document.execCommand('justifyFull');
             break;
     }
 }
