@@ -823,6 +823,15 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+function isDefaultEditorPlaceholderContent(rawHtml) {
+    const container = document.createElement('div');
+    container.innerHTML = rawHtml || '';
+    const normalizedText = (container.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+    return normalizedText === 'digite o conteúdo da sessão aqui...'
+        || normalizedText === 'digite o conteúdo do assunto aqui...';
+}
+
 function buildEditorImageBlock(imageUrl) {
     const imageBlock = document.createElement('div');
     imageBlock.className = 'editor-image-block align-center';
@@ -1347,10 +1356,21 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             buildPreview();
         }
 
+        function clearDefaultEditorPlaceholder() {
+            if (!isDefaultEditorPlaceholderContent(itemBody.innerHTML)) {
+                return;
+            }
+
+            itemBody.innerHTML = '';
+            updateItem();
+        }
+
         itemTitle.addEventListener('input', updateItem);
         itemLinkUrl.addEventListener('input', updateItem);
         itemColumnToggle.addEventListener('change', updateItem);
         itemHideDividerToggle.addEventListener('change', updateItem);
+        itemBody.addEventListener('focus', clearDefaultEditorPlaceholder);
+        itemBody.addEventListener('click', clearDefaultEditorPlaceholder);
         itemBody.addEventListener('input', updateItem);
 
         return itemCard;
