@@ -2380,12 +2380,15 @@ function buildFooterPreview() {
 
 function buildEmailFooter() {
         const footer = newsletterState.footer || {};
+        const footerText = escapeHtml(footer.text || '')
+            .replace(/\bComid\b/g, '<strong>Comid</strong>')
+            .replace(/\bDircom\b/g, '<strong>Dircom</strong>');
         return `<tr><td style="padding:18px 24px 8px;">
                             <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-radius:8px;">
-                                <tr><td style="padding:12px 16px; font-size:14px; color:#333333; line-height:20px; text-align:center; font-family: Arial, Helvetica, sans-serif;">${escapeHtml(footer.text || '')}</td></tr>
+                                <tr><td style="padding:12px 16px; font-size:14px; color:#333333; line-height:20px; text-align:center; font-family: Arial, Helvetica, sans-serif;">${footerText}</td></tr>
                             </table>
                         </td></tr>
-                        <tr><td style="padding:8px 0 24px; text-align:center;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:inline-block;" /></td></tr>`;
+                        <tr><td style="padding:8px 0 24px; text-align:center;"><a href="https://www.tjmg.jus.br/portal-tjmg/" target="_blank" style="display:inline-block;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:block;" /></a></td></tr>`;
 }
 
 function getAccentColor(section) {
@@ -2617,29 +2620,38 @@ function buildEmailHtml() {
   <title>Newsletter</title>
 </head>
 <body style="margin:0; padding:0; background:#f4f2f1; font-family: Arial, Helvetica, sans-serif; color:#333333;">
-  <table align="center" bgcolor="#f4f2f1" border="0" cellspacing="0" cellpadding="0" width="700" style="margin:0 auto;">
+  <!-- outer 100%-wide table preserves background when Gmail strips <body> -->
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#f4f2f1" style="background:#f4f2f1;">
     <tbody>
       <tr>
-        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
-      </tr>
-      <tr>
-        <td style="padding:0;" colspan="6">${headerHtml}</td>
-      </tr>
-      <tr>
-        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
-      </tr>
-      <tr>
-        <td style="padding:0 24px 24px;" colspan="6">${sectionsHtml}</td>
-      </tr>
-      <tr>
-        <td style="padding:0 24px 24px;" colspan="6">
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-radius:18px;">
-            ${buildEmailFooter()}
+        <td align="center" bgcolor="#f4f2f1" style="background:#f4f2f1;">
+          <table align="center" bgcolor="#f4f2f1" border="0" cellspacing="0" cellpadding="0" width="700" style="margin:0 auto; max-width:700px;">
+            <tbody>
+              <tr>
+                <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+              </tr>
+              <tr>
+                <td style="padding:0;" colspan="6">${headerHtml}</td>
+              </tr>
+              <tr>
+                <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+              </tr>
+              <tr>
+                <td style="padding:0 0 24px;" colspan="6">${sectionsHtml}</td>
+              </tr>
+              <tr>
+                <td style="padding:0 24px 24px;" colspan="6">
+                  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-radius:18px;">
+                    ${buildEmailFooter()}
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
+              </tr>
+            </tbody>
           </table>
         </td>
-      </tr>
-      <tr>
-        <td bgcolor="#f4f2f1" colspan="6" height="30">&nbsp;</td>
       </tr>
     </tbody>
   </table>
