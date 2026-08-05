@@ -640,6 +640,7 @@ function openClassifiedItemsModal(sectionIndex) {
 
     const overlay = document.createElement('div');
     overlay.className = 'link-modal-overlay';
+    let draggedClassifiedIndex = null;
 
     const modal = document.createElement('div');
     modal.className = 'link-modal classified-modal';
@@ -706,6 +707,40 @@ function openClassifiedItemsModal(sectionIndex) {
         return currentSection.classifiedItems;
     }
 
+    function clearClassifiedDropMarkers() {
+        list.querySelectorAll('.classified-item-card').forEach((card) => {
+            card.classList.remove('drop-before', 'drop-after', 'dragging');
+        });
+    }
+
+    function reorderClassifiedItems(fromIndex, toIndex, placeAfter) {
+        const sectionState = newsletterState.sections[sectionIndex];
+        if (!sectionState || !Array.isArray(sectionState.classifiedItems)) {
+            return;
+        }
+
+        if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= sectionState.classifiedItems.length || toIndex >= sectionState.classifiedItems.length) {
+            return;
+        }
+
+        const items = [...sectionState.classifiedItems];
+        const [movedItem] = items.splice(fromIndex, 1);
+
+        let insertIndex = toIndex + (placeAfter ? 1 : 0);
+        if (fromIndex < insertIndex) {
+            insertIndex -= 1;
+        }
+
+        if (insertIndex === fromIndex) {
+            return;
+        }
+
+        items.splice(insertIndex, 0, movedItem);
+        sectionState.classifiedItems = items;
+        renderClassifiedItems();
+        buildPreview();
+    }
+
     function renderClassifiedItems() {
         const items = ensureClassifiedItems();
         list.innerHTML = '';
@@ -721,6 +756,64 @@ function openClassifiedItemsModal(sectionIndex) {
         items.forEach((item, itemIndex) => {
             const card = document.createElement('div');
             card.className = 'classified-item-card';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'classified-item-toprow';
+
+            card.addEventListener('dragover', (event) => {
+                if (draggedClassifiedIndex === null || draggedClassifiedIndex === itemIndex) {
+                    return;
+                }
+
+                event.preventDefault();
+                if (event.dataTransfer) {
+                    event.dataTransfer.dropEffect = 'move';
+                }
+
+                const rect = card.getBoundingClientRect();
+                const placeAfter = event.clientY > rect.top + rect.height / 2;
+                card.classList.toggle('drop-before', !placeAfter);
+                card.classList.toggle('drop-after', placeAfter);
+            });
+
+            card.addEventListener('dragleave', () => {
+                card.classList.remove('drop-before', 'drop-after');
+            });
+
+            card.addEventListener('drop', (event) => {
+                if (draggedClassifiedIndex === null || draggedClassifiedIndex === itemIndex) {
+                    return;
+                }
+
+                event.preventDefault();
+                const rect = card.getBoundingClientRect();
+                const placeAfter = event.clientY > rect.top + rect.height / 2;
+                reorderClassifiedItems(draggedClassifiedIndex, itemIndex, placeAfter);
+                draggedClassifiedIndex = null;
+                clearClassifiedDropMarkers();
+            });
+
+            const dragHandle = document.createElement('button');
+            dragHandle.type = 'button';
+            dragHandle.className = 'classified-drag-handle';
+            dragHandle.textContent = 'Arrastar';
+            dragHandle.title = 'Arraste para reordenar';
+            dragHandle.draggable = true;
+
+            dragHandle.addEventListener('dragstart', (event) => {
+                draggedClassifiedIndex = itemIndex;
+                card.classList.add('dragging');
+
+                if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(itemIndex));
+                }
+            });
+
+            dragHandle.addEventListener('dragend', () => {
+                draggedClassifiedIndex = null;
+                clearClassifiedDropMarkers();
+            });
 
             const productInput = document.createElement('input');
             productInput.type = 'text';
@@ -769,7 +862,10 @@ function openClassifiedItemsModal(sectionIndex) {
                 buildPreview();
             });
 
-            card.appendChild(productInput);
+            topRow.appendChild(dragHandle);
+            topRow.appendChild(productInput);
+
+            card.appendChild(topRow);
             card.appendChild(productLinkInput);
             card.appendChild(imageUrlInput);
             card.appendChild(removeButton);
