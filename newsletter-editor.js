@@ -2412,9 +2412,13 @@ function buildClassifiedMarkup(section, accentColor, badge, includeBadge = true)
                     ${item.productLink ? `<a href="${escapeHtml(item.productLink)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:1.5px;">${escapeHtml(item.product || 'Produto')}</a>` : escapeHtml(item.product || 'Produto')}
                 </div>
             </td>`).join('');
-
-        const fillers = Array.from({ length: Math.max(0, 3 - rowItems.length) }, () => '<td width="33.33%" bgcolor="#FFFFFF" style="padding:0 10px 16px;">&nbsp;</td>').join('');
-        rows.push(`<tr>${cells}${fillers}</tr>`);
+        rows.push(`<tr>
+            <td align="center" style="padding:0 0 4px;">
+                <table border="0" cellspacing="0" cellpadding="0" style="margin:0 auto; width:auto;">
+                    <tr>${cells}</tr>
+                </table>
+            </td>
+        </tr>`);
     }
 
     if (!includeBadge) {
