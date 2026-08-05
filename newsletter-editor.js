@@ -200,6 +200,10 @@ function normalizeCategoryName(value) {
     return String(value || '').trim().toUpperCase();
 }
 
+function isClassifiedCategory(categoryName) {
+    return normalizeCategoryName(categoryName) === 'CLASSIFICADOS';
+}
+
 function addCategory(categoryName) {
     const normalizedCategory = normalizeCategoryName(categoryName);
     if (!normalizedCategory) {
@@ -387,7 +391,14 @@ function normalizeSectionData(section = {}) {
     const baseSection = {
         title: section.title || '',
         badge: section.badge || '',
-        items: []
+        items: [],
+        classifiedItems: Array.isArray(section.classifiedItems)
+            ? section.classifiedItems.map((item) => ({
+                product: item.product || '',
+                productLink: item.productLink || '',
+                imageUrl: item.imageUrl || ''
+            }))
+            : []
     };
 
     if (Array.isArray(section.items)) {
@@ -619,6 +630,178 @@ function openInfoModal({
         confirmText: buttonText,
         showCancel: false
     });
+}
+
+function openClassifiedItemsModal(sectionIndex) {
+    const section = newsletterState.sections[sectionIndex];
+    if (!section) {
+        return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'link-modal-overlay';
+
+    const modal = document.createElement('div');
+    modal.className = 'link-modal classified-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Cadastrar classificados');
+
+    const header = document.createElement('div');
+    header.className = 'link-modal-header';
+    header.innerHTML = '<strong>Classificados</strong>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'link-modal-close';
+    closeBtn.textContent = 'x';
+
+    const closeModal = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+        buildPreview();
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'link-modal-body classified-modal-body';
+
+    const helpText = document.createElement('p');
+    helpText.className = 'classified-modal-help';
+    helpText.textContent = 'Cadastre os itens com produto, link do produto e link da imagem. Os cartões serão exibidos em até 3 colunas por linha.';
+    body.appendChild(helpText);
+
+    const list = document.createElement('div');
+    list.className = 'classified-items-list';
+    body.appendChild(list);
+
+    const footer = document.createElement('div');
+    footer.className = 'link-modal-footer classified-modal-footer';
+
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'secondary';
+    addButton.textContent = 'Adicionar item';
+
+    const doneButton = document.createElement('button');
+    doneButton.type = 'button';
+    doneButton.className = 'primary';
+    doneButton.textContent = 'Concluir';
+    doneButton.addEventListener('click', closeModal);
+
+    footer.appendChild(addButton);
+    footer.appendChild(doneButton);
+    modal.appendChild(body);
+    modal.appendChild(footer);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    function ensureClassifiedItems() {
+        const currentSection = newsletterState.sections[sectionIndex] || { items: [], classifiedItems: [] };
+        currentSection.classifiedItems = Array.isArray(currentSection.classifiedItems) ? currentSection.classifiedItems : [];
+        newsletterState.sections[sectionIndex] = currentSection;
+        return currentSection.classifiedItems;
+    }
+
+    function renderClassifiedItems() {
+        const items = ensureClassifiedItems();
+        list.innerHTML = '';
+
+        if (!items.length) {
+            const emptyState = document.createElement('p');
+            emptyState.className = 'classified-modal-empty';
+            emptyState.textContent = 'Nenhum item cadastrado.';
+            list.appendChild(emptyState);
+            return;
+        }
+
+        items.forEach((item, itemIndex) => {
+            const card = document.createElement('div');
+            card.className = 'classified-item-card';
+
+            const productInput = document.createElement('input');
+            productInput.type = 'text';
+            productInput.placeholder = 'Produto';
+            productInput.value = item.product || '';
+            productInput.className = 'section-field';
+
+            const productLinkInput = document.createElement('input');
+            productLinkInput.type = 'text';
+            productLinkInput.placeholder = 'Link do produto';
+            productLinkInput.value = item.productLink || '';
+            productLinkInput.className = 'section-field';
+
+            const imageUrlInput = document.createElement('input');
+            imageUrlInput.type = 'text';
+            imageUrlInput.placeholder = 'Link da imagem';
+            imageUrlInput.value = item.imageUrl || '';
+            imageUrlInput.className = 'section-field';
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'remove-item-button';
+            removeButton.textContent = 'Remover item';
+
+            function syncItem() {
+                const sectionState = newsletterState.sections[sectionIndex];
+                if (!sectionState || !Array.isArray(sectionState.classifiedItems) || !sectionState.classifiedItems[itemIndex]) {
+                    return;
+                }
+
+                sectionState.classifiedItems[itemIndex] = {
+                    product: productInput.value.trim(),
+                    productLink: productLinkInput.value.trim(),
+                    imageUrl: imageUrlInput.value.trim()
+                };
+                buildPreview();
+            }
+
+            productInput.addEventListener('input', syncItem);
+            productLinkInput.addEventListener('input', syncItem);
+            imageUrlInput.addEventListener('input', syncItem);
+            removeButton.addEventListener('click', () => {
+                const sectionState = newsletterState.sections[sectionIndex];
+                sectionState.classifiedItems.splice(itemIndex, 1);
+                renderClassifiedItems();
+                buildPreview();
+            });
+
+            card.appendChild(productInput);
+            card.appendChild(productLinkInput);
+            card.appendChild(imageUrlInput);
+            card.appendChild(removeButton);
+            list.appendChild(card);
+        });
+    }
+
+    addButton.addEventListener('click', () => {
+        const items = ensureClassifiedItems();
+        items.push({
+            product: '',
+            productLink: '',
+            imageUrl: ''
+        });
+        renderClassifiedItems();
+        buildPreview();
+    });
+
+    overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+            closeModal();
+        }
+    });
+
+    const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
+            closeModal();
+        }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    renderClassifiedItems();
 }
 
 function findAnchorForRange(editorBody, range) {
@@ -1262,6 +1445,15 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         buildPreview();
     });
     sectionHeaderRow.appendChild(removeButton);
+
+    const classifiedButton = document.createElement('button');
+    classifiedButton.type = 'button';
+    classifiedButton.textContent = 'CLASSIFICADOS';
+    classifiedButton.className = 'secondary classified-open-button';
+    classifiedButton.addEventListener('click', () => {
+        openClassifiedItemsModal(index);
+    });
+    sectionHeaderRow.appendChild(classifiedButton);
     sectionContent.appendChild(sectionHeaderRow);
 
     const categoryField = document.createElement('div');
@@ -1311,6 +1503,11 @@ function createSection(index, sectionData = {}, isExpanded = false) {
     const itemsContainer = document.createElement('div');
     itemsContainer.className = 'section-items-container';
     sectionContent.appendChild(itemsContainer);
+
+    const classifiedHint = document.createElement('p');
+    classifiedHint.className = 'classified-editor-hint';
+    classifiedHint.textContent = 'Use o botão CLASSIFICADOS para cadastrar produto, link do produto e imagem.';
+    sectionContent.appendChild(classifiedHint);
 
     const addItemButton = document.createElement('button');
     addItemButton.type = 'button';
@@ -1643,9 +1840,15 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             isColumn: false,
             hideColumnDivider: false
         }];
+        currentSection.classifiedItems = Array.isArray(currentSection.classifiedItems) ? currentSection.classifiedItems : [];
         newsletterState.sections[index] = currentSection;
         sectionLabel.textContent = currentSection.badge || `Seção ${index + 1}`;
         applySectionAccordionTheme(sectionCard, currentSection.badge);
+        const isClassified = isClassifiedCategory(currentSection.badge);
+        classifiedButton.hidden = !isClassified;
+        classifiedHint.hidden = !isClassified;
+        itemsContainer.hidden = false;
+        addItemButton.hidden = false;
         buildPreview();
     }
 
@@ -2012,6 +2215,7 @@ function addSection() {
     newsletterState.sections.push({
         title: '',
         badge: '',
+        classifiedItems: [],
         items: [{
             title: '',
             content: '<p>Digite o conteúdo da sessão aqui...</p>',
@@ -2084,6 +2288,59 @@ function applyAccentColorToContentLinks(rawHtml, accentColor) {
     return container.innerHTML;
 }
 
+function buildClassifiedMarkup(section, accentColor, badge, includeBadge = true) {
+    const items = Array.isArray(section.classifiedItems) ? section.classifiedItems.filter((item) => item && (item.product || item.productLink || item.imageUrl)) : [];
+
+    if (!items.length) {
+        if (!includeBadge) {
+            return '';
+        }
+
+        return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
+        <tr>
+            <td style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
+                ${includeBadge ? badge : ''}
+                <div style="font-size:15px; line-height:24px; color:#666666; text-align:center;">Nenhum item de classificado cadastrado.</div>
+            </td>
+        </tr>
+    </table>`;
+    }
+
+    const rows = [];
+    for (let index = 0; index < items.length; index += 3) {
+        const rowItems = items.slice(index, index + 3);
+        const cells = rowItems.map((item) => `
+            <td valign="top" width="33.33%" bgcolor="#FFFFFF" style="padding:0 10px 16px; line-height:22px; text-align:center; font-family:Arial,Helvetica,sans-serif; color:#666666;">
+                ${item.imageUrl ? `<div align="center"><img alt="${escapeHtml(item.product || 'Classificado')}" src="${escapeHtml(item.imageUrl)}" style="display:block; width:177px; max-width:100%; height:auto; margin:0 auto; border-radius:0; box-shadow:none;" /></div>` : ''}
+                <div align="center" style="margin-top:8px; font-size:15px; line-height:22px; color:#666666;">
+                    ${item.productLink ? `<a href="${escapeHtml(item.productLink)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:1.5px;">${escapeHtml(item.product || 'Produto')}</a>` : escapeHtml(item.product || 'Produto')}
+                </div>
+            </td>`).join('');
+
+        const fillers = Array.from({ length: Math.max(0, 3 - rowItems.length) }, () => '<td width="33.33%" bgcolor="#FFFFFF" style="padding:0 10px 16px;">&nbsp;</td>').join('');
+        rows.push(`<tr>${cells}${fillers}</tr>`);
+    }
+
+    if (!includeBadge) {
+        return `<div style="padding-top:18px; margin-top:8px; border-top:1px solid #efe5f7;">
+            <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                ${rows.join('')}
+            </table>
+        </div>`;
+    }
+
+    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
+        <tr>
+            <td style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
+                ${includeBadge ? badge : ''}
+                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                    ${rows.join('')}
+                </table>
+            </td>
+        </tr>
+    </table>`;
+}
+
 function buildSectionMarkup(section) {
     const accentColor = getAccentColor(section);
     const categoryStyle = getCategoryStyle(section.badge);
@@ -2139,7 +2396,11 @@ function buildSectionMarkup(section) {
 
     const itemsHtml = rows.join('');
 
-    return `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
+    const classifiedHtml = isClassifiedCategory(section.badge)
+        ? buildClassifiedMarkup(section, accentColor, '', false)
+        : '';
+
+    const regularSectionHtml = `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
         <tr>
             <td style="padding:0;">
                 <div style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
@@ -2150,12 +2411,15 @@ function buildSectionMarkup(section) {
                             <table width="100%" border="0" cellspacing="0" cellpadding="0">
                                 ${itemsHtml}
                             </table>
+                            ${classifiedHtml}
                         </div>
                     </div>
                 </div>
             </td>
         </tr>
     </table>`;
+
+    return regularSectionHtml;
 }
 
 function getBodyContentFromHtml(html) {
@@ -2325,6 +2589,11 @@ function saveNewsletter() {
         sections: newsletterState.sections.map((section) => ({
             title: section.title,
             badge: section.badge,
+            classifiedItems: (section.classifiedItems || []).map((item) => ({
+                product: item.product,
+                productLink: item.productLink,
+                imageUrl: item.imageUrl
+            })),
             items: (section.items || []).map((item) => ({
                 title: item.title,
                 content: item.content,
