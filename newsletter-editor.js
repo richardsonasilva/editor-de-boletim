@@ -14,6 +14,14 @@ function isFirebaseConfigured() {
     });
 }
 
+const RANDOM_CATEGORY_COLORS = [
+    '#e05c97', '#3db87a', '#5c8ae0', '#e0a03d', '#9b5ce0',
+    '#e05c5c', '#3db8b8', '#8ae05c', '#c45ce0', '#3de08a',
+    '#e0c45c', '#5ce0c4', '#e05c3d', '#5c9be0', '#d4b800'
+];
+
+const RANDOM_CATEGORY_ICONS = ['★', '●', '◆', '▲', '♥', '☀', '⚡', '✦', '❋', '✿', '◉', '✪', '⬟', '⬡', '⬢'];
+
 const DEFAULT_CATEGORIES = [
     'ESPECIAL',
     'PESSOAL',
@@ -200,6 +208,22 @@ function normalizeCategoryName(value) {
     return String(value || '').trim().toUpperCase();
 }
 
+function loadCustomCategoryStyles() {
+    try {
+        const stored = localStorage.getItem('newsletter-editor-custom-category-styles');
+        if (stored) return JSON.parse(stored);
+    } catch (e) { /* ignore */ }
+    return {};
+}
+
+function saveCustomCategoryStyles(styles) {
+    try {
+        localStorage.setItem('newsletter-editor-custom-category-styles', JSON.stringify(styles));
+    } catch (e) { /* ignore */ }
+}
+
+const customCategoryStyles = loadCustomCategoryStyles();
+
 function isClassifiedCategory(categoryName) {
     return normalizeCategoryName(categoryName) === 'CLASSIFICADOS';
 }
@@ -217,6 +241,14 @@ function addCategory(categoryName) {
             localStorage.setItem('newsletter-editor-categories', JSON.stringify(newsletterState.categories));
         } catch (error) {
             console.warn('Não foi possível salvar categorias:', error);
+        }
+
+        // Assign random style if not already defined
+        if (!CATEGORY_STYLES[normalizedCategory] && !customCategoryStyles[normalizedCategory]) {
+            const color = RANDOM_CATEGORY_COLORS[Math.floor(Math.random() * RANDOM_CATEGORY_COLORS.length)];
+            const icon = RANDOM_CATEGORY_ICONS[Math.floor(Math.random() * RANDOM_CATEGORY_ICONS.length)];
+            customCategoryStyles[normalizedCategory] = { color, icon };
+            saveCustomCategoryStyles(customCategoryStyles);
         }
     }
 
@@ -2361,13 +2393,15 @@ function getAccentColor(section) {
     if (CATEGORY_STYLES[normalizedCategory] && CATEGORY_STYLES[normalizedCategory].color) {
         return CATEGORY_STYLES[normalizedCategory].color;
     }
-
+    if (customCategoryStyles[normalizedCategory] && customCategoryStyles[normalizedCategory].color) {
+        return customCategoryStyles[normalizedCategory].color;
+    }
     return '#d98341';
 }
 
 function getCategoryStyle(categoryName) {
     const normalizedCategory = normalizeCategoryName(categoryName);
-    return CATEGORY_STYLES[normalizedCategory] || null;
+    return CATEGORY_STYLES[normalizedCategory] || customCategoryStyles[normalizedCategory] || null;
 }
 
 function applyAccentColorToContentLinks(rawHtml, accentColor) {
@@ -2447,8 +2481,8 @@ function buildSectionMarkup(section) {
     const badge = section.badge ? (categoryStyle
         ? (categoryStyle.imageSrc
             ? `<div style="${categoryStyle.wrapperStyle}"><span style="${categoryStyle.innerStyle || 'display:inline-flex; align-items:center; justify-content:center; gap:8px;'}"><img src="${escapeHtml(categoryStyle.imageSrc)}" alt="${escapeHtml(section.badge)}" width="${categoryStyle.imageWidth}" height="${categoryStyle.imageHeight}" style="${categoryStyle.imageStyle}" /><span style="${categoryStyle.textStyle} color:${categoryStyle.color || accentColor};">${escapeHtml(section.badge)}</span></span></div>`
-            : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${categoryStyle.color || accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${categoryStyle.color || accentColor}; color:${categoryStyle.color || accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
-        : `<div style="text-align:center; margin-bottom:18px;"><span style="display:inline-flex; align-items:center; gap:10px; color:${accentColor}; font-size:12px; font-weight:700; letter-spacing:0.3em; text-transform:uppercase;"><span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid ${accentColor}; color:${accentColor}; font-size:14px;">★</span>${escapeHtml(section.badge)}</span></div>`)
+            : `<div style="width:100%; margin-bottom:18px; text-align:center;"><span style="display:inline-flex; align-items:center; justify-content:center; gap:8px;"><span style="display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:999px; border:1.5px solid ${categoryStyle.color || accentColor}; background:#ffffff; color:${categoryStyle.color || accentColor}; font-size:26px; flex-shrink:0; line-height:1;">${categoryStyle.icon || '★'}</span><span style="font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1; color:${categoryStyle.color || accentColor};">${escapeHtml(section.badge)}</span></span></div>`)
+        : `<div style="width:100%; margin-bottom:18px; text-align:center;"><span style="display:inline-flex; align-items:center; justify-content:center; gap:8px;"><span style="display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:999px; border:1.5px solid ${accentColor}; background:#ffffff; color:${accentColor}; font-size:26px; flex-shrink:0; line-height:1;">★</span><span style="font-size:12px; font-family:Arial,Helvetica,sans-serif; text-transform:uppercase; letter-spacing:0; line-height:1; color:${accentColor};">${escapeHtml(section.badge)}</span></span></div>`)
         : '';
 
     function buildItemInner(item) {
