@@ -20,7 +20,7 @@ const RANDOM_CATEGORY_COLORS = [
     '#e0c45c', '#5ce0c4', '#e05c3d', '#5c9be0', '#d4b800'
 ];
 
-const RANDOM_CATEGORY_ICONS = ['★', '●', '◆', '▲', '♥', '☀', '⚡', '✦', '❋', '✿', '◉', '✪', '⬟', '⬡', '⬢'];
+const RANDOM_CATEGORY_ICONS = ['★', '●', '◆', '▲', '☸︎', '☀', '⚡', '✦', '❋', '✿', '◉', '✪', '⬟', '⬡', '⬢'];
 
 const DEFAULT_CATEGORIES = [
     'ESPECIAL',
