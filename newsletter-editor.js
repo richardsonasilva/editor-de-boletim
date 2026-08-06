@@ -299,7 +299,7 @@ let newsletterState = {
         logoLink: 'http://www.tjmg.jus.br/portal-tjmg/',
         headerText: 'Informativo Interno - nº 947',
         period: '29/6 a 3/7/2026',
-        noticeText: 'Para acessar os links do Boletim, faça login na Rede TJMG.',
+        noticeText: 'Para acessar os links do Boletim, faça',
         noticeLinkUrl: 'https://rede.tjmg.jus.br/rede-tjmg/',
         noticeLinkText: 'login na Rede TJMG',
         bannerUrl: 'https://www.tjmg.jus.br/data/files/46/27/E0/50/BF09591024CB88599F28CCA8/topo_novo_formato_boletim_semanal.png'
