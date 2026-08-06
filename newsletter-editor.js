@@ -2542,15 +2542,17 @@ function buildSectionMarkup(section) {
             <td style="padding:0;">
                 <div style="padding:24px; font-family:Arial,Helvetica,sans-serif;">
                     ${badge}
-                    <div style="display:flex; padding-top:10px;">
-                        <div style="width:1px; min-height:100%; background:${accentColor}; margin-right:18px; flex-shrink:0; border-radius:999px;"></div>
-                        <div style="flex:1;">
-                            <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                                ${itemsHtml}
-                            </table>
-                            ${classifiedHtml}
-                        </div>
-                    </div>
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0" role="presentation" style="padding-top:10px;">
+                        <tr>
+                            <td valign="top" width="1" style="width:1px; background:${accentColor}; border-radius:999px; font-size:0; line-height:0;">&nbsp;</td>
+                            <td valign="top" style="padding-left:18px;">
+                                <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                                    ${itemsHtml}
+                                </table>
+                                ${classifiedHtml}
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             </td>
         </tr>
