@@ -301,7 +301,7 @@ let newsletterState = {
         period: '29/6 a 3/7/2026',
         noticeText: 'Para acessar os links do Boletim, faça login na Rede TJMG.',
         noticeLinkUrl: 'https://rede.tjmg.jus.br/rede-tjmg/',
-        noticeLinkText: 'login',
+        noticeLinkText: 'login na Rede TJMG',
         bannerUrl: 'https://www.tjmg.jus.br/data/files/46/27/E0/50/BF09591024CB88599F28CCA8/topo_novo_formato_boletim_semanal.png'
     },
     footer: {
@@ -2459,7 +2459,7 @@ function buildClassifiedMarkup(section, accentColor, badge, includeBadge = true)
     }
 
     if (!includeBadge) {
-        return `<div style="padding-top:18px; margin-top:8px; border-top:1px solid #efe5f7;">
+        return `<div style="padding-top:18px; margin-top:8px;">
             <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 ${rows.join('')}
             </table>
@@ -2725,7 +2725,7 @@ function saveNewsletter() {
             period: elements.headerPeriod.value.trim() || headerState.period || '',
             noticeText: elements.headerNoticeText.value.trim() || headerState.noticeText || '',
             noticeLinkUrl: elements.headerNoticeLinkUrl.value.trim() || headerState.noticeLinkUrl || '',
-            noticeLinkText: headerState.noticeLinkText || 'login',
+            noticeLinkText: headerState.noticeLinkText || 'login na Rede TJMG',
             bannerUrl: elements.headerBannerUrl ? (elements.headerBannerUrl.value.trim() || headerState.bannerUrl || '') : (headerState.bannerUrl || '')
         },
         footer: {
@@ -2928,7 +2928,7 @@ function clearNewsletter() {
             period: '',
             noticeText: '',
             noticeLinkUrl: '',
-            noticeLinkText: 'login',
+            noticeLinkText: 'login na Rede TJMG',
             bannerUrl: ''
         },
         footer: {
