@@ -228,6 +228,10 @@ function isClassifiedCategory(categoryName) {
     return normalizeCategoryName(categoryName) === 'CLASSIFICADOS';
 }
 
+function isEjefCategory(categoryName) {
+    return normalizeCategoryName(categoryName) === 'EJEF';
+}
+
 function addCategory(categoryName) {
     const normalizedCategory = normalizeCategoryName(categoryName);
     if (!normalizedCategory) {
@@ -430,13 +434,22 @@ function normalizeSectionData(section = {}) {
                 productLink: item.productLink || '',
                 imageUrl: item.imageUrl || ''
             }))
+            : [],
+        courseEventsItems: Array.isArray(section.courseEventsItems)
+            ? section.courseEventsItems.map((item) => ({
+                courseName: item.courseName || '',
+                courseLink: item.courseLink || '',
+                enrollment: item.enrollment || '',
+                audience: item.audience || '',
+                realization: item.realization || ''
+            }))
             : []
     };
 
     if (Array.isArray(section.items)) {
         baseSection.items = section.items.map((item) => ({
             title: item.title || '',
-            content: item.content || '<p>Digite o conteúdo da sessão aqui...</p>',
+            content: item.content ?? '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: item.imageUrl || '',
             linkUrl: item.linkUrl || '',
             isColumn: Boolean(item.isColumn),
@@ -445,7 +458,7 @@ function normalizeSectionData(section = {}) {
     } else {
         baseSection.items = [{
             title: '',
-            content: section.content || '<p>Digite o conteúdo da sessão aqui...</p>',
+            content: section.content ?? '<p>Digite o conteúdo da sessão aqui...</p>',
             imageUrl: section.imageUrl || '',
             linkUrl: section.linkUrl || '',
             isColumn: false,
@@ -930,6 +943,294 @@ function openClassifiedItemsModal(sectionIndex) {
     document.addEventListener('keydown', onKeyDown);
 
     renderClassifiedItems();
+}
+
+function openCourseEventsModal(sectionIndex) {
+    const section = newsletterState.sections[sectionIndex];
+    if (!section) {
+        return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'link-modal-overlay';
+    let draggedCourseEventIndex = null;
+
+    const modal = document.createElement('div');
+    modal.className = 'link-modal classified-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Cadastrar cursos e eventos');
+
+    const header = document.createElement('div');
+    header.className = 'link-modal-header';
+    header.innerHTML = '<strong>Cursos e Eventos</strong>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'link-modal-close';
+    closeBtn.textContent = 'x';
+
+    const closeModal = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+        buildPreview();
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'link-modal-body classified-modal-body';
+
+    const helpText = document.createElement('p');
+    helpText.className = 'classified-modal-help';
+    helpText.textContent = 'Cadastre nome, link, inscrições, público-alvo e realização para cada curso/evento.';
+    body.appendChild(helpText);
+
+    const list = document.createElement('div');
+    list.className = 'classified-items-list';
+    body.appendChild(list);
+
+    const footer = document.createElement('div');
+    footer.className = 'link-modal-footer classified-modal-footer';
+
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'secondary';
+    addButton.textContent = 'Adicionar curso';
+
+    const doneButton = document.createElement('button');
+    doneButton.type = 'button';
+    doneButton.className = 'primary';
+    doneButton.textContent = 'Concluir';
+    doneButton.addEventListener('click', closeModal);
+
+    footer.appendChild(addButton);
+    footer.appendChild(doneButton);
+    modal.appendChild(body);
+    modal.appendChild(footer);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    function ensureCourseEventsItems() {
+        const currentSection = newsletterState.sections[sectionIndex] || { items: [], courseEventsItems: [] };
+        currentSection.courseEventsItems = Array.isArray(currentSection.courseEventsItems) ? currentSection.courseEventsItems : [];
+        newsletterState.sections[sectionIndex] = currentSection;
+        return currentSection.courseEventsItems;
+    }
+
+    function clearCourseEventsDropMarkers() {
+        list.querySelectorAll('.classified-item-card').forEach((card) => {
+            card.classList.remove('drop-before', 'drop-after', 'dragging');
+        });
+    }
+
+    function reorderCourseEventsItems(fromIndex, toIndex, placeAfter) {
+        const sectionState = newsletterState.sections[sectionIndex];
+        if (!sectionState || !Array.isArray(sectionState.courseEventsItems)) {
+            return;
+        }
+
+        if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= sectionState.courseEventsItems.length || toIndex >= sectionState.courseEventsItems.length) {
+            return;
+        }
+
+        const items = [...sectionState.courseEventsItems];
+        const [movedItem] = items.splice(fromIndex, 1);
+
+        let insertIndex = toIndex + (placeAfter ? 1 : 0);
+        if (fromIndex < insertIndex) {
+            insertIndex -= 1;
+        }
+
+        if (insertIndex === fromIndex) {
+            return;
+        }
+
+        items.splice(insertIndex, 0, movedItem);
+        sectionState.courseEventsItems = items;
+        renderCourseEventsItems();
+        buildPreview();
+    }
+
+    function renderCourseEventsItems() {
+        const items = ensureCourseEventsItems();
+        list.innerHTML = '';
+
+        if (!items.length) {
+            const emptyState = document.createElement('p');
+            emptyState.className = 'classified-modal-empty';
+            emptyState.textContent = 'Nenhum curso/evento cadastrado.';
+            list.appendChild(emptyState);
+            return;
+        }
+
+        items.forEach((item, itemIndex) => {
+            const card = document.createElement('div');
+            card.className = 'classified-item-card';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'classified-item-toprow';
+
+            card.addEventListener('dragover', (event) => {
+                if (draggedCourseEventIndex === null || draggedCourseEventIndex === itemIndex) {
+                    return;
+                }
+
+                event.preventDefault();
+                if (event.dataTransfer) {
+                    event.dataTransfer.dropEffect = 'move';
+                }
+
+                const rect = card.getBoundingClientRect();
+                const placeAfter = event.clientY > rect.top + rect.height / 2;
+                card.classList.toggle('drop-before', !placeAfter);
+                card.classList.toggle('drop-after', placeAfter);
+            });
+
+            card.addEventListener('dragleave', () => {
+                card.classList.remove('drop-before', 'drop-after');
+            });
+
+            card.addEventListener('drop', (event) => {
+                if (draggedCourseEventIndex === null || draggedCourseEventIndex === itemIndex) {
+                    return;
+                }
+
+                event.preventDefault();
+                const rect = card.getBoundingClientRect();
+                const placeAfter = event.clientY > rect.top + rect.height / 2;
+                reorderCourseEventsItems(draggedCourseEventIndex, itemIndex, placeAfter);
+                draggedCourseEventIndex = null;
+                clearCourseEventsDropMarkers();
+            });
+
+            const dragHandle = document.createElement('button');
+            dragHandle.type = 'button';
+            dragHandle.className = 'classified-drag-handle';
+            dragHandle.textContent = 'Arrastar';
+            dragHandle.title = 'Arraste para reordenar';
+            dragHandle.draggable = true;
+
+            dragHandle.addEventListener('dragstart', (event) => {
+                draggedCourseEventIndex = itemIndex;
+                card.classList.add('dragging');
+
+                if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(itemIndex));
+                }
+            });
+
+            dragHandle.addEventListener('dragend', () => {
+                draggedCourseEventIndex = null;
+                clearCourseEventsDropMarkers();
+            });
+
+            const courseNameInput = document.createElement('input');
+            courseNameInput.type = 'text';
+            courseNameInput.placeholder = 'Nome do curso/evento';
+            courseNameInput.value = item.courseName || '';
+            courseNameInput.className = 'section-field';
+
+            const courseLinkInput = document.createElement('input');
+            courseLinkInput.type = 'text';
+            courseLinkInput.placeholder = 'Link do curso/evento';
+            courseLinkInput.value = item.courseLink || '';
+            courseLinkInput.className = 'section-field';
+
+            const enrollmentInput = document.createElement('input');
+            enrollmentInput.type = 'text';
+            enrollmentInput.placeholder = 'Inscrições';
+            enrollmentInput.value = item.enrollment || '';
+            enrollmentInput.className = 'section-field';
+
+            const audienceInput = document.createElement('input');
+            audienceInput.type = 'text';
+            audienceInput.placeholder = 'Público-alvo';
+            audienceInput.value = item.audience || '';
+            audienceInput.className = 'section-field';
+
+            const realizationInput = document.createElement('input');
+            realizationInput.type = 'text';
+            realizationInput.placeholder = 'Realização';
+            realizationInput.value = item.realization || '';
+            realizationInput.className = 'section-field';
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'remove-item-button';
+            removeButton.textContent = 'Remover curso';
+
+            function syncItem() {
+                const sectionState = newsletterState.sections[sectionIndex];
+                if (!sectionState || !Array.isArray(sectionState.courseEventsItems) || !sectionState.courseEventsItems[itemIndex]) {
+                    return;
+                }
+
+                sectionState.courseEventsItems[itemIndex] = {
+                    courseName: courseNameInput.value.trim(),
+                    courseLink: courseLinkInput.value.trim(),
+                    enrollment: enrollmentInput.value.trim(),
+                    audience: audienceInput.value.trim(),
+                    realization: realizationInput.value.trim()
+                };
+                buildPreview();
+            }
+
+            courseNameInput.addEventListener('input', syncItem);
+            courseLinkInput.addEventListener('input', syncItem);
+            enrollmentInput.addEventListener('input', syncItem);
+            audienceInput.addEventListener('input', syncItem);
+            realizationInput.addEventListener('input', syncItem);
+            removeButton.addEventListener('click', () => {
+                const sectionState = newsletterState.sections[sectionIndex];
+                sectionState.courseEventsItems.splice(itemIndex, 1);
+                renderCourseEventsItems();
+                buildPreview();
+            });
+
+            topRow.appendChild(dragHandle);
+            topRow.appendChild(courseNameInput);
+
+            card.appendChild(topRow);
+            card.appendChild(courseLinkInput);
+            card.appendChild(enrollmentInput);
+            card.appendChild(audienceInput);
+            card.appendChild(realizationInput);
+            card.appendChild(removeButton);
+            list.appendChild(card);
+        });
+    }
+
+    addButton.addEventListener('click', () => {
+        const items = ensureCourseEventsItems();
+        items.push({
+            courseName: '',
+            courseLink: '',
+            enrollment: '',
+            audience: '',
+            realization: ''
+        });
+        renderCourseEventsItems();
+        buildPreview();
+    });
+
+    overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+            closeModal();
+        }
+    });
+
+    const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
+            closeModal();
+        }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    renderCourseEventsItems();
 }
 
 function findAnchorForRange(editorBody, range) {
@@ -1582,6 +1883,15 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         openClassifiedItemsModal(index);
     });
     sectionHeaderRow.appendChild(classifiedButton);
+
+    const courseEventsButton = document.createElement('button');
+    courseEventsButton.type = 'button';
+    courseEventsButton.textContent = 'CURSOS E EVENTOS';
+    courseEventsButton.className = 'secondary classified-open-button';
+    courseEventsButton.addEventListener('click', () => {
+        openCourseEventsModal(index);
+    });
+    sectionHeaderRow.appendChild(courseEventsButton);
     sectionContent.appendChild(sectionHeaderRow);
 
     const categoryField = document.createElement('div');
@@ -1636,6 +1946,11 @@ function createSection(index, sectionData = {}, isExpanded = false) {
     classifiedHint.className = 'classified-editor-hint';
     classifiedHint.textContent = 'Use o botão CLASSIFICADOS para cadastrar produto, link do produto e imagem.';
     sectionContent.appendChild(classifiedHint);
+
+    const courseEventsHint = document.createElement('p');
+    courseEventsHint.className = 'classified-editor-hint';
+    courseEventsHint.textContent = 'Use o botão CURSOS E EVENTOS para cadastrar nome, link, inscrições, público-alvo e realização.';
+    sectionContent.appendChild(courseEventsHint);
 
     const addItemButton = document.createElement('button');
     addItemButton.type = 'button';
@@ -1799,7 +2114,7 @@ function createSection(index, sectionData = {}, isExpanded = false) {
         itemBody.contentEditable = 'true';
         itemBody.dataset.sectionIndex = index;
         itemBody.dataset.itemIndex = itemIndex;
-        itemBody.innerHTML = itemData.content || '<p>Digite o conteúdo do assunto aqui...</p>';
+        itemBody.innerHTML = itemData.content ?? '<p>Digite o conteúdo do assunto aqui...</p>';
         ensureEditorImageBehaviors(itemBody, updateItem);
 
         toolbarButtons.forEach(({ label, title, command }) => {
@@ -1969,12 +2284,16 @@ function createSection(index, sectionData = {}, isExpanded = false) {
             hideColumnDivider: false
         }];
         currentSection.classifiedItems = Array.isArray(currentSection.classifiedItems) ? currentSection.classifiedItems : [];
+        currentSection.courseEventsItems = Array.isArray(currentSection.courseEventsItems) ? currentSection.courseEventsItems : [];
         newsletterState.sections[index] = currentSection;
         sectionLabel.textContent = currentSection.badge || `Seção ${index + 1}`;
         applySectionAccordionTheme(sectionCard, currentSection.badge);
         const isClassified = isClassifiedCategory(currentSection.badge);
+        const isEjef = isEjefCategory(currentSection.badge);
         classifiedButton.hidden = !isClassified;
         classifiedHint.hidden = !isClassified;
+        courseEventsButton.hidden = !isEjef;
+        courseEventsHint.hidden = !isEjef;
         itemsContainer.hidden = false;
         addItemButton.hidden = false;
         buildPreview();
@@ -2339,6 +2658,7 @@ function addSection() {
         title: '',
         badge: '',
         classifiedItems: [],
+        courseEventsItems: [],
         items: [{
             title: '',
             content: '<p>Digite o conteúdo da sessão aqui...</p>',
@@ -2473,6 +2793,48 @@ function buildClassifiedMarkup(section, accentColor, badge, includeBadge = true)
     </table>`;
 }
 
+function buildCourseEventsMarkup(section, accentColor) {
+    const items = Array.isArray(section.courseEventsItems)
+        ? section.courseEventsItems.filter((item) => item && (item.courseName || item.courseLink || item.enrollment || item.audience || item.realization))
+        : [];
+
+    if (!items.length) {
+        return '';
+    }
+
+    const rows = items.map((item) => {
+        const courseName = escapeHtml(item.courseName || 'Curso sem nome');
+        const courseTitle = item.courseLink
+            ? `<a href="${escapeHtml(item.courseLink)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:1.5px; font-weight:700;">${courseName}</a>`
+            : `<span style="color:${accentColor}; text-decoration:underline; font-weight:700;">${courseName}</span>`;
+
+        const enrollmentLine = item.enrollment
+            ? `<div style="margin:2px 0;"><span style="display:inline-block; width:18px; margin-right:6px;">&#128197;</span><strong>Inscrições:</strong> ${escapeHtml(item.enrollment)}</div>`
+            : '';
+        const audienceLine = item.audience
+            ? `<div style="margin:2px 0;"><span style="display:inline-block; width:18px; margin-right:6px;">&#127919;</span><strong>Público-alvo:</strong> ${escapeHtml(item.audience)}</div>`
+            : '';
+        const realizationLine = item.realization
+            ? `<div style="margin:2px 0;"><span style="display:inline-block; width:18px; margin-right:6px;">&#128467;</span><strong>Realização:</strong> ${escapeHtml(item.realization)}</div>`
+            : '';
+
+        return `<tr>
+            <td style="padding:0 0 18px; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.25; color:#444444;">
+                <div style="margin:0 0 6px;"><span style="display:inline-block; width:18px; margin-right:6px;">&#128421;&#65039;</span>${courseTitle}</div>
+                ${enrollmentLine}
+                ${audienceLine}
+                ${realizationLine}
+            </td>
+        </tr>`;
+    }).join('');
+
+    return `<div style="padding-top:10px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+            ${rows}
+        </table>
+    </div>`;
+}
+
 function buildSectionMarkup(section) {
     const accentColor = getAccentColor(section);
     const categoryStyle = getCategoryStyle(section.badge);
@@ -2485,7 +2847,7 @@ function buildSectionMarkup(section) {
 
     function buildItemInner(item) {
         const itemTitle = item.title ? `<div style="font-size:22px; font-weight:700; margin-bottom:14px;">${item.linkUrl ? `<a href="${escapeHtml(item.linkUrl)}" target="_blank" style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</a>` : `<span style="color:${accentColor}; text-decoration:underline; text-decoration-color:${accentColor}; text-decoration-thickness:2px;">${escapeHtml(item.title)}</span>`}</div>` : '';
-        const rawItemContent = prepareEditorContentForOutput(item.content || '<p>Adicione conteúdo para este assunto.</p>');
+        const rawItemContent = prepareEditorContentForOutput(item.content || '');
         const itemContent = applyAccentColorToContentLinks(rawItemContent, accentColor);
         const itemImage = item.imageUrl ? `<div style="margin:18px 0 0;"><img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title || 'Imagem do assunto')}" width="100%" style="display:block; border-radius:12px;" /></div>` : '';
 
@@ -2531,6 +2893,9 @@ function buildSectionMarkup(section) {
     const classifiedHtml = isClassifiedCategory(section.badge)
         ? buildClassifiedMarkup(section, accentColor, '', false)
         : '';
+    const courseEventsHtml = isEjefCategory(section.badge)
+        ? buildCourseEventsMarkup(section, accentColor)
+        : '';
 
     const regularSectionHtml = `<table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom:20px; background:#ffffff; border-radius:18px; border:1px solid #f0e7e0; overflow:hidden;">
         <tr>
@@ -2545,6 +2910,7 @@ function buildSectionMarkup(section) {
                                     ${itemsHtml}
                                 </table>
                                 ${classifiedHtml}
+                                ${courseEventsHtml}
                             </td>
                         </tr>
                     </table>
@@ -2736,6 +3102,13 @@ function saveNewsletter() {
                 product: item.product,
                 productLink: item.productLink,
                 imageUrl: item.imageUrl
+            })),
+            courseEventsItems: (section.courseEventsItems || []).map((item) => ({
+                courseName: item.courseName,
+                courseLink: item.courseLink,
+                enrollment: item.enrollment,
+                audience: item.audience,
+                realization: item.realization
             })),
             items: (section.items || []).map((item) => ({
                 title: item.title,
