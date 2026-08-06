@@ -2259,13 +2259,8 @@ function insertImageFromUrl(sectionBody) {
         if (sectionBody.contains(range.commonAncestorContainer)) {
             range.deleteContents();
             range.insertNode(imageBlock);
-
-            const breakAfter = document.createElement('p');
-            breakAfter.innerHTML = '<br>';
-            imageBlock.after(breakAfter);
-
             const caret = document.createRange();
-            caret.selectNodeContents(breakAfter);
+            caret.setStartAfter(imageBlock);
             caret.collapse(true);
             selection.removeAllRanges();
             selection.addRange(caret);
