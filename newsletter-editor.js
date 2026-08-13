@@ -1554,6 +1554,17 @@ function getSelectedImageBlock(sectionBody) {
     return sectionBody.querySelector('.editor-image-block.is-selected');
 }
 
+function removeSelectedImageBlock(sectionBody) {
+    const imageBlock = getSelectedImageBlock(sectionBody);
+    if (!imageBlock) {
+        return false;
+    }
+
+    imageBlock.remove();
+    clearSelectedImage(sectionBody);
+    return true;
+}
+
 function applyImageAlignment(sectionBody, align) {
     const imageBlock = getSelectedImageBlock(sectionBody);
     if (!imageBlock) {
@@ -1751,6 +1762,24 @@ function ensureEditorImageBehaviors(sectionBody, onContentChange) {
         sectionBody.addEventListener('click', (event) => {
             if (!event.target.closest('.editor-image-block')) {
                 clearSelectedImage(sectionBody);
+            }
+        });
+
+        sectionBody.addEventListener('keydown', (event) => {
+            if (!['Backspace', 'Delete'].includes(event.key)) {
+                return;
+            }
+
+            const imageBlock = getSelectedImageBlock(sectionBody);
+            if (!imageBlock) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (removeSelectedImageBlock(sectionBody)) {
+                onContentChange();
             }
         });
 
