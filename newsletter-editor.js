@@ -3009,7 +3009,7 @@ function buildEmailHtml() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Newsletter</title>
+  <title>Boletim Semanal</title>
 </head>
 <body style="margin:0; padding:0; background:#f4f2f1; font-family: Arial, Helvetica, sans-serif; color:#333333;">
   <!-- outer 100%-wide table preserves background when Gmail strips <body> -->
