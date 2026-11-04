@@ -298,8 +298,8 @@ let draggedItemState = null;
 let linkModalState = null;
 let confirmModalState = null;
 let newsletterState = {
-    header: {
-        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510',
+    header: {        
+        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8ACC82BBA1A3BE5C01A1A7EE7EE14F76&inline=1',
         logoLink: 'http://www.tjmg.jus.br/portal-tjmg/',
         headerText: 'Informativo Interno - nº 947',
         period: '29/6 a 3/7/2026',
@@ -310,7 +310,7 @@ let newsletterState = {
     },
     footer: {
         text: 'O Boletim Semanal é uma publicação editada pela Coordenação de Apoio Técnico e de Conteúdo para as Mídias Digitais (Comid) da Diretoria Executiva de Comunicação (Dircom). É encaminhado a todos os e-mails com extensão @tjmg.jus.br.',
-        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8A80E40B6E40FE85016E6B17E6B84510'
+        logoUrl: 'https://www.tjmg.jus.br/lumis/portal/file/fileDownload.jsp?fileId=8ACC82BBA1A3BE5C01A1A7EE7EE14F76&inline=1',
     },
     sections: [],
     categories: getStoredCategories()
@@ -2732,7 +2732,7 @@ function buildEmailFooter() {
                                 <tr><td style="padding:12px 16px; font-size:14px; color:#333333; line-height:20px; text-align:center; font-family: Arial, Helvetica, sans-serif;">${footerText}</td></tr>
                             </table>
                         </td></tr>
-                        <tr><td style="padding:8px 0 24px; text-align:center;"><a href="https://www.tjmg.jus.br/portal-tjmg/" target="_blank" style="display:inline-block;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:20px; display:block;" /></a></td></tr>`;
+                        <tr><td style="padding:8px 0 24px; text-align:center;"><a href="https://www.tjmg.jus.br/portal-tjmg/" target="_blank" style="display:inline-block;"><img src="${escapeHtml(footer.logoUrl || '')}" alt="logo" style="height:40px; display:block;" /></a></td></tr>`;
 }
 
 function getAccentColor(section) {
