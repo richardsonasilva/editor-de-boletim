@@ -329,6 +329,7 @@ const elements = {
     sectionsContainer: document.getElementById('sectionsContainer'),
     addSectionBtn: document.getElementById('addSectionBtn'),
     saveNewsletterBtn: document.getElementById('saveNewsletterBtn'),
+    saveGeneratedHtmlBtn: document.getElementById('saveGeneratedHtmlBtn'),
     generateHtmlBtn: document.getElementById('generateHtmlBtn'),
     clearNewsletterBtn: document.getElementById('clearNewsletterBtn'),
     refreshPreviewBtn: document.getElementById('refreshPreviewBtn'),
@@ -3061,7 +3062,7 @@ function buildEmailHeader() {
           <tr>
             <td colspan="3" height="90" style="padding: 10px; line-height: 22px;">
                 <a href="${escapeHtml(header.logoLink)}" target="_blank">
-                    <img alt="Logotipo do TJMG" src="${escapeHtml(header.logoUrl)}" width="75" height="25" style="display:block;" />
+                    <img alt="Logotipo do TJMG" src="${escapeHtml(header.logoUrl)}" width="75" height="auto" style="display:block;" />
                 </a>
             </td>
             <td align="right" colspan="3" height="90" style="padding: 10px; line-height: 22px;">
@@ -3341,6 +3342,41 @@ function clearNewsletter() {
     buildPreview();
 }
 
+async function saveGeneratedHtml() {
+    const html = elements.generatedHtml.value;
+
+    if (typeof window.showSaveFilePicker === 'function') {
+        try {
+            const fileHandle = await window.showSaveFilePicker({
+                suggestedName: 'boletim-semanal.html',
+                types: [{
+                    description: 'Arquivo HTML',
+                    accept: { 'text/html': ['.html'] }
+                }]
+            });
+            const writable = await fileHandle.createWritable();
+            await writable.write(html);
+            await writable.close();
+            alert('HTML salvo com sucesso.');
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                console.error('Erro ao salvar o HTML:', error);
+                alert('Não foi possível salvar o HTML. Verifique as permissões e tente novamente.');
+            }
+        }
+        return;
+    }
+
+    const fileUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    const downloadLink = document.createElement('a');
+    downloadLink.href = fileUrl;
+    downloadLink.download = 'boletim-semanal.html';
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+}
+
 function initEventListeners() {
     const menuHomeBtn = document.getElementById('menuHomeBtn');
     if (menuHomeBtn) {
@@ -3355,6 +3391,7 @@ function initEventListeners() {
 
     elements.addSectionBtn.addEventListener('click', addSection);
     elements.saveNewsletterBtn.addEventListener('click', saveNewsletter);
+    elements.saveGeneratedHtmlBtn.addEventListener('click', saveGeneratedHtml);
     elements.generateHtmlBtn.addEventListener('click', () => {
         manualHtmlEdit = false;
         buildPreview();
